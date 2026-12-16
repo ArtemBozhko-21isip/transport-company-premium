@@ -1,0 +1,44 @@
+# Render Blueprint для сайта транспортной компании.
+#
+# Как задеплоить:
+#   1. Загрузите проект в репозиторий GitHub/GitLab/Bitbucket.
+#   2. В Render: New → Blueprint → выберите репозиторий → Apply.
+#
+# ВАЖНО ПРО ХРАНЕНИЕ ЗАЯВОК:
+#   На плане free у Render эфемерный диск: data/leads.json и data/reviews.json
+#   существуют только до перезапуска/засыпания сервиса (free-сервис засыпает
+#   после ~15 минут без трафика). Для демонстрации этого достаточно.
+#   Чтобы заявки сохранялись постоянно, нужен платный план с постоянным диском:
+#     plan: starter
+#     disk:
+#       name: transport-data
+#       mountPath: /var/data
+#       sizeGB: 1
+#     envVars:
+#       - key: DATA_DIR
+#         value: /var/data
+#   (см. закомментированный блок ниже).
+
+services:
+  - type: web
+    name: transport-company-premium
+    runtime: node
+    region: frankfurt
+    plan: free
+    branch: main
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: TRUST_PROXY
+        value: "1"
+      # Для постоянного диска раскомментируйте:
+      # - key: DATA_DIR
+      #   value: /var/data
+
+    # Постоянный диск доступен только на платных инстансах Render:
+    # disk:
+    #   name: transport-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

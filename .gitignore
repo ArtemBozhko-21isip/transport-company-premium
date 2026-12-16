@@ -1,0 +1,23 @@
+# Зависимости
+node_modules/
+
+# Секреты и локальные настройки
+.env
+.env.*
+!.env.example
+
+# Логи
+*.log
+npm-debug.log*
+
+# Персональные данные заявок не коммитим в репозиторий
+data/leads.json
+data/*.bak
+data/*.corrupt-*
+data/*.tmp
+
+# Служебные файлы ОС и редакторов
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

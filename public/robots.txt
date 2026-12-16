@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+# TODO: замените https://your-domain.ru на реальный домен после публикации сайта
+Sitemap: https://your-domain.ru/sitemap.xml
