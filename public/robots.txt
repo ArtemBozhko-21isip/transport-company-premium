@@ -2,5 +2,5 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-# TODO: замените https://your-domain.ru на реальный домен после публикации сайта
-Sitemap: https://your-domain.ru/sitemap.xml
+# TODO: замените https://transport-company-premium.onrender.com на собственный домен после его прикрепления
+Sitemap: https://transport-company-premium.onrender.com/sitemap.xml

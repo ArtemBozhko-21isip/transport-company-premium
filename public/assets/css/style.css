@@ -225,6 +225,10 @@ button {
   padding-block: var(--section-y);
 }
 
+#lead-form {
+  scroll-margin-top: 96px;
+}
+
 .sr-only {
   position: absolute !important;
   width: 1px;

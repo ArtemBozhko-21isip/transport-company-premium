@@ -118,7 +118,7 @@ npm start
 - После подключения диска файлы создаются автоматически при старте. Заполнить `reviews.json` на диске можно через Render Shell или временно положив файл в репозиторий и скопировав его в `/var/data`.
 - Альтернатива для продакшена без диска: отправлять заявки в Telegram (раздел 6) или подключить внешнюю БД — тогда потеря JSON на бесплатном плане не страшна.
 
-**После привязки своего домена** (Render → Settings → Custom Domains) замените `https://your-domain.ru` в canonical, Open Graph, `robots.txt` и `sitemap.xml`.
+Сейчас в canonical, Open Graph, `robots.txt` и `sitemap.xml` уже прописан рабочий адрес `https://transport-company-premium.onrender.com`. **После привязки своего домена** (Render → Settings → Custom Domains) замените этот адрес на собственный во всех HTML-файлах, `robots.txt` и `sitemap.xml`.
 
 ---
 
@@ -492,7 +492,7 @@ transport-company-premium/
 - [ ] Заполнить `data/reviews.json` реальными отзывами с Авито (раздел 5.4) — демонстрационные отзывы и дисклеймер заменятся автоматически. Либо оставить демо-отзывы до получения реальных.
 - [ ] Подтвердить график работы (сейчас `Круглосуточно` — заглушка из ТЗ).
 - [ ] Вставить Яндекс Карту или Google Maps в блок на `contacts.html` вместо стилизованной схемы (`TODO: ВСТАВИТЬ ЯНДЕКС КАРТУ ИЛИ GOOGLE MAPS`).
-- [ ] Заменить домен `https://your-domain.ru` в `<link rel="canonical">`, Open Graph (`og:url`, `og:image`), `robots.txt`, `sitemap.xml`.
+- [ ] После привязки собственного домена заменить `https://transport-company-premium.onrender.com` в `<link rel="canonical">`, Open Graph (`og:url`, `og:image`), `robots.txt`, `sitemap.xml`.
 - [ ] Настроить HTTPS и при необходимости reverse proxy (Nginx/IIS): `NODE_ENV=production` и `TRUST_PROXY=1` (на Render `TRUST_PROXY=1` уже задан в `render.yaml`).
 - [ ] При деплое на Render с постоянным хранением заявок — платный план + Persistent Disk + `DATA_DIR=/var/data` (см. раздел «Деплой на Render»).
 - [ ] Подключить Telegram-бота (раздел 6) при необходимости.

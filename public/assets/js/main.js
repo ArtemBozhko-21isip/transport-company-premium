@@ -421,14 +421,58 @@
       if (id === 'lead-form') highlightForm();
     });
 
-    // Переход по прямой ссылке с якорем: учитываем высоту фиксированной шапки
+    // Переход по прямой ссылке с якорем (например, с fleet.html на
+    // index.html?class=business#lead-form): выравниваем цель с учётом
+    // фиксированной шапки после загрузки шрифтов и изображений.
     if (window.location.hash && window.location.hash.length > 1) {
       var initialTarget = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+
       if (initialTarget) {
-        window.setTimeout(function () {
-          scrollToElement(initialTarget, false);
+        var userInteracted = false;
+        var cancelInitialAlign = function () { userInteracted = true; };
+        window.addEventListener('wheel', cancelInitialAlign, { passive: true, once: true });
+        window.addEventListener('touchstart', cancelInitialAlign, { passive: true, once: true });
+        window.addEventListener('keydown', function (event) {
+          if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].indexOf(event.key) !== -1) {
+            cancelInitialAlign();
+          }
+        }, { once: true });
+
+        var alignInitialTarget = function () {
+          if (userInteracted) return;
+          var top = initialTarget.getBoundingClientRect().top + window.pageYOffset - getHeaderOffset() - 18;
+          top = Math.max(top, 0);
+          var root = document.documentElement;
+          var previousBehavior = root.style.scrollBehavior;
+          root.style.scrollBehavior = 'auto';
+          window.scrollTo(0, top);
+          root.style.scrollBehavior = previousBehavior;
+        };
+
+        var runInitialAlign = function () {
+          if (userInteracted) return;
+          alignInitialTarget();
           if (initialTarget.id === 'lead-form') highlightForm();
-        }, 80);
+        };
+
+        runInitialAlign();
+        window.setTimeout(runInitialAlign, 80);
+
+        var scheduleAfterLoad = function () {
+          runInitialAlign();
+          window.setTimeout(runInitialAlign, 120);
+          if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(function () {
+              window.setTimeout(runInitialAlign, 60);
+            });
+          }
+        };
+
+        if (document.readyState === 'complete') {
+          scheduleAfterLoad();
+        } else {
+          window.addEventListener('load', scheduleAfterLoad);
+        }
       }
     }
 
