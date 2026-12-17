@@ -425,10 +425,11 @@
       maxZoom: MAP_MAX_ZOOM,
       zoomSnap: 0.25,
       zoomDelta: 0.5,
-      // Колесо мыши над картой прокручивает страницу, а не приближает карту:
-      // масштаб меняется кнопками +/−, двойным щелчком или щипком на сенсорном экране.
-      scrollWheelZoom: false,
+      // Колесо мыши над картой плавно приближает/отдаляет её относительно курсора;
+      // за пределами карты колесо прокручивает страницу как обычно.
+      scrollWheelZoom: true,
       wheelPxPerZoomLevel: 90,
+      wheelDebounceTime: 40,
       worldCopyJump: false,
       fadeAnimation: !prefersReducedMotion(),
       zoomAnimation: !prefersReducedMotion(),
