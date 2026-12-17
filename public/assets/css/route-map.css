@@ -73,20 +73,20 @@
   display: inline-flex;
   align-items: baseline;
   gap: 8px;
-  color: var(--muted);
-  font-size: 10.5px;
+  color: #B3B8C4;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.4;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
 .route-map__stat strong {
-  color: var(--gold);
+  color: var(--gold-hover);
   font-family: var(--font-display);
   font-weight: 500;
-  font-size: 1.4rem;
+  font-size: 1.55rem;
   line-height: 1;
   letter-spacing: 0;
 }
@@ -98,10 +98,10 @@
 }
 
 .route-map__btn {
-  min-height: 40px;
-  padding: 10px 15px;
-  font-size: 10px;
-  letter-spacing: 0.09em;
+  min-height: 44px;
+  padding: 11px 16px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
   white-space: nowrap;
 }
 
@@ -110,11 +110,11 @@
   align-items: flex-start;
   gap: 10px;
   margin: 0;
-  padding: 11px clamp(16px, 2vw, 24px);
+  padding: 12px clamp(16px, 2vw, 24px);
   border-bottom: 1px solid rgba(212, 175, 55, 0.12);
   background: rgba(11, 13, 16, 0.36);
-  color: var(--muted-2);
-  font-size: 11px;
+  color: #A9AFBD;
+  font-size: 12.5px;
   line-height: 1.6;
 }
 
@@ -148,10 +148,10 @@
   align-items: center;
   flex: 1;
   min-width: 0;
-  min-height: 48px;
-  border: 1px solid rgba(212, 175, 55, 0.26);
+  min-height: 50px;
+  border: 1px solid rgba(212, 175, 55, 0.34);
   border-radius: 12px;
-  background: rgba(8, 11, 15, 0.72);
+  background: rgba(8, 11, 15, 0.78);
   transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease), background 0.25s var(--ease);
 }
 
@@ -173,14 +173,14 @@
 .route-search__input {
   width: 100%;
   min-width: 0;
-  min-height: 46px;
-  padding: 11px 86px 11px 42px;
+  min-height: 48px;
+  padding: 12px 64px 12px 42px;
   border: 0;
   border-radius: 12px;
   background: transparent;
   color: var(--text);
   font-family: var(--font-body);
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.4;
   outline: none;
   -webkit-appearance: none;
@@ -188,7 +188,7 @@
 }
 
 .route-search__input::placeholder {
-  color: var(--muted-2);
+  color: #9AA1AE;
   opacity: 1;
 }
 
@@ -257,17 +257,17 @@
 
 .route-search__submit {
   flex: none;
-  min-height: 48px;
-  padding: 13px 22px;
-  font-size: 10.5px;
+  min-height: 50px;
+  padding: 14px 24px;
+  font-size: 11px;
   letter-spacing: 0.1em;
   white-space: nowrap;
 }
 
 .route-search__status {
   margin: 9px 2px 0;
-  color: var(--muted);
-  font-size: 11.5px;
+  color: #A9AFBD;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 
@@ -299,11 +299,11 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 58px;
-  padding: 10px 12px;
-  border: 1px solid rgba(212, 175, 55, 0.16);
+  min-height: 62px;
+  padding: 12px 14px;
+  border: 1px solid rgba(212, 175, 55, 0.2);
   border-radius: 12px;
-  background: rgba(13, 17, 22, 0.82);
+  background: rgba(13, 17, 22, 0.86);
   color: var(--text);
   text-align: left;
   transition:
@@ -349,7 +349,7 @@
 
 .route-search__option-name {
   color: var(--text);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -360,21 +360,21 @@
 }
 
 .route-search__option-region {
-  color: var(--muted-2);
-  font-size: 11px;
+  color: #A0A5B1;
+  font-size: 12.5px;
   line-height: 1.4;
 }
 
 .route-search__option-type {
   flex: none;
-  padding: 4px 7px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 100px;
-  color: var(--muted);
-  font-size: 9px;
+  color: #B3B8C4;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1.2;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -406,6 +406,34 @@
     gap: 10px;
     min-height: 56px;
     padding: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .route-search__icon {
+    display: none;
+  }
+
+  .route-search__input {
+    padding-left: 14px;
+    padding-right: 64px;
+  }
+
+  .route-search__submit {
+    padding: 12px 14px;
+  }
+
+  .route-search__spinner {
+    right: 42px;
+    width: 14px;
+    height: 14px;
+    margin-top: -7px;
+  }
+
+  .route-search__clear {
+    right: 4px;
+    width: 30px;
+    height: 30px;
   }
 }
 
@@ -444,12 +472,37 @@
   pointer-events: none;
 }
 
-/* Глобальный сброс img/svg max-width:100% не должен сжимать SVG-слои Leaflet в наших pane */
+/* Глобальный сброс img/svg max-width:100% не должен сжимать слои Leaflet в наших pane */
 .route-map .leaflet-pane > svg,
-.route-map .leaflet-pane > canvas {
+.route-map .leaflet-pane > canvas,
+.route-map .leaflet-pane img,
+.route-map .leaflet-tile {
   max-width: none !important;
   max-height: none !important;
 }
+
+/* Детальные тайлы OpenStreetMap: тёмная монохромная стилизация под палитру сайта */
+.route-map .leaflet-osm-pane {
+  opacity: 0;
+  filter: grayscale(1) invert(1) brightness(0.94) contrast(1.22);
+  transition: opacity 0.35s var(--ease);
+}
+
+.is-tiles-active .leaflet-osm-pane {
+  opacity: 1;
+}
+
+/* На тайлах OSM уже есть названия стран, морей и регионов — скрываем дублирующие геоподписи */
+.route-map .leaflet-label-pane {
+  transition: opacity 0.3s var(--ease), visibility 0.3s var(--ease);
+}
+
+.is-tiles-active .leaflet-label-pane {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Кнопки масштаба не перекрываются подписями; при недоступности тайлов остаётся векторная схема */
 
 .route-map .leaflet-marker-pane .route-marker-wrap {
   pointer-events: auto;
@@ -596,6 +649,14 @@
   cursor: pointer;
 }
 
+/* Увеличенная зона нажатия маркера (особенно важно на сенсорных экранах) */
+.route-marker-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+
 .route-marker-wrap:focus {
   outline: none;
 }
@@ -612,12 +673,12 @@
 .route-marker__dot {
   position: relative;
   display: block;
-  width: 9px;
-  height: 9px;
-  border: 1.5px solid var(--gold);
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--gold-hover);
   border-radius: 50%;
-  background: rgba(11, 13, 16, 0.88);
-  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.12), 0 2px 8px rgba(0, 0, 0, 0.65);
+  background: rgba(9, 11, 14, 0.92);
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.16), 0 2px 8px rgba(0, 0, 0, 0.7);
   transition:
     transform 0.25s var(--ease),
     background 0.25s var(--ease),
@@ -626,10 +687,10 @@
 }
 
 .route-marker-wrap--major .route-marker__dot {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   border-color: var(--gold-hover);
-  background: rgba(212, 175, 55, 0.3);
+  background: rgba(212, 175, 55, 0.34);
 }
 
 .route-marker-wrap:hover {
@@ -727,19 +788,19 @@
   bottom: calc(100% - 1px);
   left: 50%;
   z-index: 6;
-  max-width: 190px;
-  padding: 4px 8px;
-  border: 1px solid rgba(212, 175, 55, 0.26);
-  border-radius: 6px;
-  background: rgba(9, 11, 14, 0.88);
+  max-width: 220px;
+  padding: 5px 10px;
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  border-radius: 7px;
+  background: rgba(8, 10, 13, 0.94);
   color: var(--text);
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.3;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   white-space: nowrap;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -764,8 +825,13 @@
 }
 
 .route-marker-wrap.is-active .route-marker__label {
-  border-color: rgba(229, 193, 88, 0.62);
-  color: var(--gold-hover);
+  padding: 6px 12px;
+  border-color: rgba(255, 216, 107, 0.92);
+  background: rgba(8, 10, 13, 0.97);
+  color: #FFE38F;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(212, 175, 55, 0.18);
 }
 
 .route-marker-wrap.is-label-visible {
@@ -781,13 +847,13 @@
   opacity: 1;
   visibility: visible;
   transform: translate(-50%, 0);
-  padding: 5px 10px;
-  border-color: rgba(212, 175, 55, 0.55);
-  background: rgba(9, 11, 14, 0.94);
+  padding: 7px 12px;
+  border-color: rgba(229, 193, 88, 0.75);
+  background: rgba(8, 10, 13, 0.96);
   color: var(--gold-hover);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
 }
 
@@ -824,8 +890,10 @@
 
 /* Маркер населённого пункта, выбранного через поиск */
 .route-marker-wrap--custom .route-marker__dot {
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
+  border-color: var(--gold-hover);
+  background: rgba(212, 175, 55, 0.3);
 }
 
 /* ---------- Дуги направлений общего обзора ---------- */
@@ -836,14 +904,32 @@
 
 /* ---------- Реальный автомобильный маршрут (OSRM) ---------- */
 
-.route-map .route-path-glow {
-  filter: blur(2.5px);
+.route-map .route-path-casing,
+.route-map .route-path-glow,
+.route-map .route-path {
   pointer-events: none;
+  animation: routePathIn 0.5s var(--ease) both;
+}
+
+.route-map .route-path-casing {
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+}
+
+.route-map .route-path-glow {
+  filter: blur(4px);
 }
 
 .route-map .route-path {
-  filter: drop-shadow(0 0 4px rgba(242, 215, 127, 0.55));
-  pointer-events: none;
+  filter: drop-shadow(0 0 3px rgba(255, 216, 107, 0.9)) drop-shadow(0 0 10px rgba(229, 193, 88, 0.45));
+}
+
+@keyframes routePathIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* Обозначение начала и конца выбранного автомобильного маршрута */
@@ -851,24 +937,24 @@
 .route-marker-wrap.is-route-end::after {
   content: "Старт";
   position: absolute;
-  top: calc(50% + 12px);
+  top: calc(50% + 14px);
   left: 50%;
   z-index: 7;
-  padding: 3px 7px;
-  border: 1px solid rgba(212, 175, 55, 0.55);
-  border-radius: 4px;
-  background: rgba(9, 11, 14, 0.93);
-  color: var(--gold-hover);
+  padding: 4px 9px;
+  border: 1px solid rgba(229, 193, 88, 0.78);
+  border-radius: 5px;
+  background: rgba(8, 10, 13, 0.96);
+  color: #FFE08A;
   font-family: var(--font-body);
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 700;
   line-height: 1.2;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   white-space: nowrap;
   pointer-events: none;
   transform: translateX(-50%);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55);
 }
 
 .route-marker-wrap.is-route-end::after {
@@ -877,9 +963,11 @@
 
 .route-marker-wrap.is-route-start .route-marker__dot,
 .route-marker-wrap.is-route-end .route-marker__dot {
-  background: var(--gold-hover);
+  width: 12px;
+  height: 12px;
+  background: #FFD86B;
   border-color: #FFF2C4;
-  box-shadow: 0 0 0 5px rgba(212, 175, 55, 0.25), 0 0 24px rgba(229, 193, 88, 0.95);
+  box-shadow: 0 0 0 5px rgba(212, 175, 55, 0.28), 0 0 28px rgba(255, 216, 107, 0.95);
 }
 
 /* ---------- Информационная панель города ---------- */
@@ -889,9 +977,9 @@
   left: clamp(12px, 2vw, 22px);
   bottom: clamp(12px, 2vw, 22px);
   z-index: 1001;
-  width: min(392px, calc(100% - 24px));
-  padding: 22px 22px 20px;
-  border: 1px solid rgba(212, 175, 55, 0.36);
+  width: min(420px, calc(100% - 24px));
+  padding: 24px 24px 22px;
+  border: 1px solid rgba(212, 175, 55, 0.42);
   border-radius: 18px;
   background:
     radial-gradient(circle at 100% 0%, rgba(212, 175, 55, 0.14), transparent 46%),
@@ -944,37 +1032,37 @@
 .route-panel__eyebrow {
   display: block;
   margin-bottom: 8px;
-  padding-right: 36px;
-  color: var(--gold);
-  font-size: 9.5px;
+  padding-right: 38px;
+  color: var(--gold-hover);
+  font-size: 10.5px;
   font-weight: 600;
   line-height: 1.4;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
 .route-panel__title {
   margin-bottom: 6px;
-  padding-right: 34px;
+  padding-right: 36px;
   color: var(--text);
   font-family: var(--font-display);
   font-weight: 500;
-  font-size: clamp(1.55rem, 2.2vw, 2rem);
+  font-size: clamp(1.65rem, 2.3vw, 2.1rem);
   line-height: 1.1;
 }
 
 .route-panel__region {
   margin-bottom: 12px;
-  color: var(--muted-2);
-  font-size: 11px;
+  color: #A9AFBD;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 
 .route-panel__text {
   margin-bottom: 18px;
-  color: #C9CDD5;
-  font-size: 13.5px;
-  line-height: 1.68;
+  color: #D4D7DE;
+  font-size: 14.5px;
+  line-height: 1.65;
 }
 
 .route-panel__route {
@@ -994,8 +1082,8 @@
   align-items: flex-start;
   gap: 9px;
   margin: 0;
-  color: #C9CDD5;
-  font-size: 12px;
+  color: #D4D7DE;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -1026,7 +1114,7 @@
 }
 
 .route-panel__route.is-success .route-panel__status {
-  color: #E6D7A6;
+  color: #F0DFA8;
 }
 
 .route-panel__route.is-error {
@@ -1046,10 +1134,10 @@
 .route-panel__meta {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin: 8px 0 0 16px;
+  gap: 6px;
+  margin: 9px 0 0 16px;
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -1059,8 +1147,8 @@
 
 .route-panel__metric {
   margin: 0;
-  color: #E8E2D2;
-  font-size: 12px;
+  color: #F0EADB;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -1069,27 +1157,27 @@
 }
 
 .route-panel__metric strong {
-  color: var(--gold-hover);
-  font-size: 12.5px;
+  color: #FFE08A;
+  font-size: 13.5px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .route-panel__approx {
   margin: 3px 0 0;
-  color: var(--muted-2);
-  font-size: 10.5px;
+  color: #A0A5B1;
+  font-size: 11.5px;
   line-height: 1.55;
 }
 
 .route-panel__retry {
-  margin: 8px 0 0 16px;
+  margin: 9px 0 0 16px;
   padding: 2px 0;
   border: 0;
   background: transparent;
-  color: var(--gold);
+  color: var(--gold-hover);
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.08em;
@@ -1117,10 +1205,10 @@
 
 .route-panel__actions .btn {
   flex: 1 1 auto;
-  min-height: 42px;
-  padding: 11px 14px;
-  font-size: 10px;
-  letter-spacing: 0.09em;
+  min-height: 44px;
+  padding: 12px 14px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
   white-space: normal;
 }
 
@@ -1132,20 +1220,20 @@
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: var(--muted);
+  color: #A9AFBD;
   font-family: var(--font-body);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 600;
   line-height: 1.5;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   transition: color 0.25s var(--ease);
 }
 
 .route-panel__overview::before {
   content: "←";
-  color: var(--gold);
-  font-size: 13px;
+  color: var(--gold-hover);
+  font-size: 14px;
   line-height: 1;
   letter-spacing: 0;
   transition: transform 0.25s var(--ease);
@@ -1227,9 +1315,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 20px;
-  color: var(--muted);
-  font-size: 10.5px;
+  gap: 8px 22px;
+  color: #B3B8C4;
+  font-size: 11.5px;
   line-height: 1.5;
 }
 
@@ -1241,42 +1329,59 @@
 }
 
 .route-map__legend-hub {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   background: var(--gold);
-  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.2);
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.22);
 }
 
 .route-map__legend-city {
-  width: 7px;
-  height: 7px;
-  border: 1.5px solid var(--gold);
+  width: 8px;
+  height: 8px;
+  border: 1.6px solid var(--gold-hover);
   border-radius: 50%;
 }
 
 .route-map__legend-line {
   width: 26px;
-  height: 1px;
+  height: 1.5px;
   background: linear-gradient(90deg, rgba(212, 175, 55, 0.25), var(--gold));
 }
 
 .route-map__legend-route {
-  width: 26px;
-  height: 3px;
+  width: 28px;
+  height: 4px;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--gold), #F2D77F);
-  box-shadow: 0 0 8px rgba(229, 193, 88, 0.6);
+  background: linear-gradient(90deg, var(--gold), #FFD86B);
+  box-shadow: 0 0 8px rgba(229, 193, 88, 0.7);
+}
+
+.route-map__layer-note {
+  flex: 1 0 100%;
+  order: 3;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  border-radius: 8px;
+  background: rgba(212, 175, 55, 0.07);
+  color: #E8D9AB;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.route-map__layer-note[hidden] {
+  display: none;
 }
 
 .route-map__attribution {
-  color: var(--muted-2);
-  font-size: 10px;
+  color: #8E95A3;
+  font-size: 11px;
   line-height: 1.6;
 }
 
 .route-map__attribution a {
-  color: #C8CCD5;
+  color: #D0D4DC;
   text-decoration: underline;
   text-decoration-color: rgba(212, 175, 55, 0.4);
   text-underline-offset: 3px;
@@ -1293,8 +1398,8 @@
   gap: 10px;
   max-width: 860px;
   margin-top: 16px;
-  color: var(--muted-2);
-  font-size: 12px;
+  color: #8E95A3;
+  font-size: 12.5px;
   line-height: 1.65;
 }
 
@@ -1342,12 +1447,12 @@
   }
 
   .route-map__stat {
-    font-size: 10px;
-    letter-spacing: 0.06em;
+    font-size: 11px;
+    letter-spacing: 0.05em;
   }
 
   .route-map__stat strong {
-    font-size: 1.25rem;
+    font-size: 1.4rem;
   }
 
   .route-map__actions {
@@ -1356,10 +1461,10 @@
 
   .route-map__btn {
     flex: 1 1 auto;
-    min-height: 42px;
+    min-height: 44px;
     padding-inline: 12px;
-    font-size: 9.5px;
-    letter-spacing: 0.06em;
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
   }
 
   .route-map__canvas {
@@ -1372,8 +1477,35 @@
   }
 
   .route-map .leaflet-control-zoom a {
-    width: 40px !important;
-    height: 40px !important;
+    width: 46px !important;
+    height: 46px !important;
+    font-size: 23px !important;
+  }
+
+  .route-marker-wrap::before {
+    inset: -10px;
+  }
+
+  .route-marker__label {
+    font-size: 12px;
+    padding: 5px 9px;
+  }
+
+  .route-marker-wrap--origin .route-marker__label,
+  .route-marker-wrap--origin.is-label-visible .route-marker__label {
+    font-size: 12.5px;
+    padding: 7px 11px;
+  }
+
+  .route-marker-wrap.is-active .route-marker__label {
+    font-size: 13px;
+  }
+
+  .route-marker-wrap.is-route-start::after,
+  .route-marker-wrap.is-route-end::after {
+    font-size: 10.5px;
+    padding: 5px 10px;
+    top: calc(50% + 15px);
   }
 
   /* На смартфонах подсказка открывается под картой, чтобы не перекрывать её */
@@ -1384,19 +1516,28 @@
     bottom: auto;
     width: auto;
     margin: 0 10px 10px;
-    padding: 18px 18px 16px;
+    padding: 20px 18px 18px;
     border-radius: 16px;
     animation: none;
   }
 
   .route-panel__title {
-    font-size: 1.5rem;
+    font-size: 1.7rem;
   }
 
   .route-panel__text {
-    font-size: 13px;
+    font-size: 14.5px;
     line-height: 1.6;
     margin-bottom: 14px;
+  }
+
+  .route-panel__status,
+  .route-panel__metric {
+    font-size: 13.5px;
+  }
+
+  .route-panel__approx {
+    font-size: 12px;
   }
 
   .route-panel__actions .btn {
@@ -1406,13 +1547,21 @@
   .route-map__footer {
     align-items: flex-start;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     padding: 14px 16px;
+  }
+
+  .route-map__legend {
+    font-size: 11.5px;
+  }
+
+  .route-map__attribution {
+    font-size: 10.5px;
   }
 
   .route-map__caption {
     margin-top: 13px;
-    font-size: 11.5px;
+    font-size: 12px;
   }
 }
 
@@ -1423,8 +1572,8 @@
   }
 
   .route-map__legend {
-    gap: 7px 14px;
-    font-size: 10px;
+    gap: 8px 14px;
+    font-size: 11px;
   }
 
   .route-map__legend-item {
@@ -1452,8 +1601,16 @@
   .route-marker__label,
   .route-search__option,
   .route-search__field,
-  .route-search__clear {
+  .route-search__clear,
+  .route-map .leaflet-osm-pane,
+  .route-map .leaflet-label-pane {
     transition: none;
+  }
+
+  .route-map .route-path-casing,
+  .route-map .route-path-glow,
+  .route-map .route-path {
+    animation: none;
   }
 
   .route-search__spinner {

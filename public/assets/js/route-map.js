@@ -30,6 +30,13 @@
   var RUSSIA_BORDER_URL = 'assets/data/russia-border.json?v=1';
   var ROUTE_BORDER_TOLERANCE_KM = 15;
 
+  // Детальная карта OpenStreetMap для приближенных масштабов: тайлы автоматически
+  // показывают города, районные центры и другие населённые пункты с подписями.
+  // На отдалённом масштабе остаётся векторная подложка Natural Earth.
+  var OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  var OSM_TILE_MIN_ZOOM = 5;
+  var MAP_MAX_ZOOM = 10;
+
   // Публичный геокодер Nominatim (OpenStreetMap). Бесплатный сервис без SLA:
   // запросы ограничены по частоте, результаты кэшируются. Для замены сервиса
   // достаточно изменить endpoint и функцию normalizeGeocoderResults().
@@ -55,6 +62,15 @@
     hover: { color: '#E5C158', weight: 1.6, opacity: 0.78 },
     dim: { color: '#B8952C', weight: 0.65, opacity: 0.05 },
     dimHover: { color: '#D4AF37', weight: 1.0, opacity: 0.24 }
+  };
+
+  // На детальной карте OSM дуги направлений делаем ненавязчивыми, чтобы не перекрывать
+  // названия городов; при наведении на маркер дуга по-прежнему ярко подсвечивается.
+  var TILE_ARC_STYLES = {
+    base: { color: '#D4AF37', weight: 0.85, opacity: 0.11 },
+    hover: { color: '#FFD86B', weight: 2.0, opacity: 0.92 },
+    dim: { color: '#B8952C', weight: 0.55, opacity: 0.03 },
+    dimHover: { color: '#D4AF37', weight: 1.1, opacity: 0.28 }
   };
 
   function prefersReducedMotion() {
@@ -581,6 +597,7 @@
     var routeDistance = root.querySelector('[data-route-distance]');
     var routeTime = root.querySelector('[data-route-time]');
     var routeRetry = root.querySelector('[data-route-retry]');
+    var layerNote = root.querySelector('[data-map-layer-note]');
     var overviewBtn = root.querySelector('[data-route-overview]');
     var homeBtn = root.querySelector('[data-map-home]');
     var fitBtn = root.querySelector('[data-map-fit]');
@@ -622,7 +639,7 @@
       zoomControl: false,
       attributionControl: false,
       minZoom: 1.25,
-      maxZoom: 8,
+      maxZoom: MAP_MAX_ZOOM,
       zoomSnap: 0.25,
       zoomDelta: 0.5,
       wheelPxPerZoomLevel: 90,
@@ -638,13 +655,58 @@
       zoomOutTitle: 'Отдалить'
     }).addTo(map);
 
-    // Панели слоёв: подложка → реки/озёра → дуги → геоподписи → автомобильный маршрут → маркеры городов
-    var paneDefs = { basePane: 210, waterPane: 220, arcsPane: 300, labelPane: 430, routePane: 450 };
+    // Панели слоёв: подложка → реки/озёра → тайлы OSM → дуги → геоподписи → маршрут → маркеры городов
+    var paneDefs = { basePane: 210, waterPane: 220, osmPane: 230, arcsPane: 300, labelPane: 430, routePane: 450 };
     Object.keys(paneDefs).forEach(function (name) {
       var pane = map.createPane(name);
       pane.style.zIndex = String(paneDefs[name]);
       pane.style.pointerEvents = 'none';
     });
+
+    // ---------- Детальные тайлы OpenStreetMap при приближении ----------
+
+    var tileLayer = null;
+    var tileErrors = 0;
+    var tileLayerFailed = false;
+
+    function areTilesActive() {
+      return Boolean(tileLayer && !tileLayerFailed && map.getZoom() >= OSM_TILE_MIN_ZOOM);
+    }
+
+    function syncTileState() {
+      root.classList.toggle('is-tiles-active', areTilesActive());
+      root.classList.toggle('is-tiles-unavailable', tileLayerFailed);
+      if (layerNote) layerNote.hidden = !tileLayerFailed;
+    }
+
+    if (typeof L.tileLayer === 'function') {
+      tileLayer = L.tileLayer(OSM_TILE_URL, {
+        pane: 'osmPane',
+        minZoom: OSM_TILE_MIN_ZOOM,
+        maxZoom: MAP_MAX_ZOOM,
+        tileSize: 256,
+        updateWhenZooming: false,
+        keepBuffer: 2,
+        className: 'route-osm-tile'
+      });
+      tileLayer.on('tileload', function () {
+        tileErrors = 0;
+      });
+      tileLayer.on('tileerror', function () {
+        if (tileLayerFailed) return;
+        tileErrors += 1;
+        if (tileErrors >= 4) {
+          // Сервис тайлов недоступен: возвращаемся к векторной подложке Natural Earth
+          // и сообщаем об этом ненавязчивой строкой под картой.
+          tileLayerFailed = true;
+          try { map.removeLayer(tileLayer); } catch (error) { /* ignore */ }
+          syncTileState();
+          refreshArcStyles();
+          updateLabels();
+        }
+      });
+      tileLayer.addTo(map);
+    }
 
     // ---------- Векторная подложка Natural Earth (русские названия) ----------
 
@@ -801,12 +863,14 @@
 
     // ---------- Состояния дуг ----------
 
-    function applyArcState(line, state) {
+    function applyArcState(line, state, styles) {
       if (!line) return;
-      line.setStyle(ARC_STYLES[state] || ARC_STYLES.base);
+      var palette = styles || ARC_STYLES;
+      line.setStyle(palette[state] || palette.base);
     }
 
     function refreshArcStyles() {
+      var styles = areTilesActive() ? TILE_ARC_STYLES : ARC_STYLES;
       var routeMode = activeCity && !activeCity.origin;
       routes.forEach(function (item) {
         var state = 'base';
@@ -815,7 +879,7 @@
         } else if (!activeCity || activeCity.origin) {
           state = item.city === hoverCity ? 'hover' : 'base';
         }
-        applyArcState(item.line, state);
+        applyArcState(item.line, state, styles);
       });
     }
 
@@ -863,7 +927,7 @@
     // ---------- Подписи: города + русские географические названия ----------
 
     function labelWidthFor(name) {
-      return Math.min(146, Math.max(36, name.length * 6.5 + 16));
+      return Math.min(180, Math.max(40, name.length * 7.4 + 20));
     }
 
     function rectsOverlap(a, b, pad) {
@@ -899,6 +963,7 @@
       var zoom = map.getZoom();
       var size = map.getSize();
       var bounds = map.getBounds();
+      var tilesActive = areTilesActive();
       var placedLabels = [];
       var markerDots = [];
 
@@ -970,12 +1035,16 @@
           show = inBounds;
         } else if (!fits || underControl) {
           show = false;
+        } else if (tilesActive) {
+          // На детальной карте OSM названия административных центров уже есть на тайлах;
+          // оставляем только акцентную подпись Белгорода, чтобы не дублировать подписи.
+          show = Boolean(city.origin) && !placedLabels.some(function (r) { return rectsOverlap(rect, r, 5); });
         } else if (city.origin) {
-          show = !placedLabels.some(function (r) { return rectsOverlap(rect, r, 3); });
+          show = !placedLabels.some(function (r) { return rectsOverlap(rect, r, 5); });
         } else if (city.major) {
-          show = zoom >= MAJOR_LABELS_MIN_ZOOM && !placedLabels.some(function (r) { return rectsOverlap(rect, r, 4); });
+          show = zoom >= MAJOR_LABELS_MIN_ZOOM && !placedLabels.some(function (r) { return rectsOverlap(rect, r, 6); });
         } else if (zoom >= ALL_LABELS_MIN_ZOOM) {
-          show = !placedLabels.some(function (r) { return rectsOverlap(rect, r, 4); });
+          show = !placedLabels.some(function (r) { return rectsOverlap(rect, r, 6); });
         }
 
         if (show && !isActive) placedLabels.push(rect);
@@ -985,6 +1054,14 @@
       });
 
       // 2. Русские географические подписи (страны, моря, регионы, озёра)
+      if (tilesActive) {
+        // На тайлах OSM уже есть географические названия — скрываем дублирующие подписи.
+        geoLabels.forEach(function (item) {
+          var geoEl = item.marker.getElement();
+          if (geoEl) geoEl.classList.remove('is-visible');
+        });
+        return;
+      }
       var blocked = placedLabels.concat(markerDots);
       if (controlBlock) blocked.push(controlBlock);
       geoLabels.slice().sort(function (a, b) {
@@ -1003,7 +1080,7 @@
             var h = labelEl.offsetHeight || 16;
             var rect = { left: pt.x - w / 2, right: pt.x + w / 2, top: pt.y - h / 2, bottom: pt.y + h / 2 };
             var fits = rect.left >= 2 && rect.right <= size.x - 2 && rect.top >= 2 && rect.bottom <= size.y - 2;
-            if (fits && !blocked.some(function (r) { return rectsOverlap(rect, r, 4); })) {
+            if (fits && !blocked.some(function (r) { return rectsOverlap(rect, r, 5); })) {
               show = true;
               blocked.push(rect);
             }
@@ -1170,12 +1247,24 @@
 
       routeLayer.clearLayers();
 
+      // Тёмная подложка + мягкое золотое свечение + яркая контрастная линия маршрута
+      var casing = L.polyline(simplified, {
+        pane: 'routePane',
+        renderer: routeRenderer,
+        color: '#07090C',
+        weight: 10,
+        opacity: 0.78,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false,
+        className: 'route-path-casing'
+      });
       var glow = L.polyline(simplified, {
         pane: 'routePane',
         renderer: routeRenderer,
-        color: '#D4AF37',
-        weight: 11,
-        opacity: 0.18,
+        color: '#E5C158',
+        weight: 18,
+        opacity: 0.3,
         lineCap: 'round',
         lineJoin: 'round',
         interactive: false,
@@ -1184,14 +1273,15 @@
       var core = L.polyline(simplified, {
         pane: 'routePane',
         renderer: routeRenderer,
-        color: '#F2D77F',
-        weight: 3.4,
-        opacity: 0.96,
+        color: '#FFD86B',
+        weight: 5.4,
+        opacity: 1,
         lineCap: 'round',
         lineJoin: 'round',
         interactive: false,
         className: 'route-path'
       });
+      routeLayer.addLayer(casing);
       routeLayer.addLayer(glow);
       routeLayer.addLayer(core);
 
@@ -1786,7 +1876,12 @@
       });
     });
 
-    map.on('zoomend moveend', updateLabels);
+    map.on('zoomend', function () {
+      syncTileState();
+      refreshArcStyles();
+      updateLabels();
+    });
+    map.on('moveend', updateLabels);
 
     var resizeTimer = null;
     window.addEventListener('resize', function () {
@@ -1802,12 +1897,14 @@
 
     window.requestAnimationFrame(function () {
       map.invalidateSize();
+      syncTileState();
       updateLabels();
       if (loadingEl) loadingEl.classList.add('is-hidden');
     });
 
     window.addEventListener('load', function () {
       map.invalidateSize();
+      syncTileState();
       updateLabels();
       if (loadingEl) loadingEl.classList.add('is-hidden');
     });

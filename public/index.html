@@ -344,7 +344,7 @@
             <label class="sr-only" for="route-search-input">Город или населённый пункт России</label>
             <div class="route-search__field">
               <svg class="icon route-search__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-3.6-3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-              <input class="route-search__input" id="route-search-input" type="search" name="route-search" placeholder="Например: Старый Оскол, Губкин, Воронеж" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="route-search-results" data-search-input>
+              <input class="route-search__input" id="route-search-input" type="search" name="route-search" placeholder="Поиск города" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="route-search-results" data-search-input>
               <span class="route-search__spinner" data-search-spinner hidden aria-hidden="true"></span>
               <button class="route-search__clear" type="button" aria-label="Очистить поиск" title="Очистить поиск" data-search-clear hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg></button>
             </div>
@@ -390,16 +390,17 @@
             <span class="route-map__legend-item"><span class="route-map__legend-route" aria-hidden="true"></span>Автомобильный маршрут</span>
             <span class="route-map__legend-item"><span class="route-map__legend-city" aria-hidden="true"></span>Административные центры</span>
           </div>
-          <div class="route-map__attribution">Карта: <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet</a> · Геоданные: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a> · Маршруты: <a href="https://project-osrm.org/" target="_blank" rel="noopener noreferrer">OSRM</a>, поиск городов: <a href="https://nominatim.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Nominatim</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></div>
+          <p class="route-map__layer-note" data-map-layer-note hidden>Детальная карта OpenStreetMap временно недоступна — показана обзорная схема направлений.</p>
+          <div class="route-map__attribution">Карта: <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet</a> · Тайлы: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Геоданные: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a> · Маршруты: <a href="https://project-osrm.org/" target="_blank" rel="noopener noreferrer">OSRM</a>, поиск городов: <a href="https://nominatim.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Nominatim</a></div>
         </div>
       </div>
 
-      <div class="route-map-cta reveal">
+      <div class="route-map-cta">
         <div class="route-map-cta__content">
           <h3 class="route-map-cta__title">Планируете поездку?</h3>
           <p class="route-map-cta__text">Оставьте заявку, и мы поможем организовать поездку в нужном направлении.</p>
         </div>
-        <a class="btn btn--gold btn--lg route-map-cta__btn" href="#lead-form" data-route-form>Заказать поездку <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+        <a class="btn btn--gold route-map-cta__btn" href="#lead-form" data-route-form>Заказать поездку <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
       </div>
     </div>
   </div>
