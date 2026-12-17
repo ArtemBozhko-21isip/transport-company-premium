@@ -122,19 +122,32 @@
     <img src="assets/images/hero/hero-main.jpg" alt="Чёрный представительский седан Mercedes-Benz на вечерней городской улице" width="2200" height="1350" fetchpriority="high" decoding="async">
   </div>
   <div class="hero__veil" aria-hidden="true"></div>
+  <div class="hero__glow" aria-hidden="true"></div>
+  <div class="hero__frame" aria-hidden="true"></div>
 
   <div class="container hero__inner">
     <div class="hero__content">
       <span class="badge hero-anim hero-anim--1"><span class="badge__dot" aria-hidden="true"></span>Более 20 лет на рынке</span>
       <h1 class="hero__title hero-anim hero-anim--2" id="hero-title">Пассажирские перевозки <em>премиум-класса</em> в&nbsp;Белгороде и по России</h1>
-      <p class="hero__lead hero-anim hero-anim--3">Комфортные поездки по городу и между регионами. Автомобили различных классов, опытные водители и индивидуальный подход к каждому маршруту.</p>
+      <p class="hero__lead hero-anim hero-anim--3">Комфортные поездки по городу и между регионами. Автомобили разных классов — от эконома до бизнеса и минивена, опытные водители и индивидуальный подход к каждому маршруту.</p>
       <div class="hero__actions hero-anim hero-anim--4">
-        <a class="btn btn--gold btn--lg" href="#lead-form">Оставить заявку <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
-        <a class="btn btn--glass btn--lg" data-whatsapp-link href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-whatsapp"></use></svg><span>Написать в WhatsApp</span></a>
+        <a class="btn btn--gold btn--lg hero__cta" href="#lead-form"><span>Заказать поездку</span> <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+        <a class="btn btn--glass btn--lg hero__price" data-whatsapp-link data-wa-message="Здравствуйте! Хочу узнать стоимость поездки." href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-whatsapp"></use></svg><span>Узнать стоимость</span></a>
+      </div>
+      <div class="hero__classes hero-anim hero-anim--5">
+        <span class="hero__classes-label">Классы автомобилей</span>
+        <ul class="hero__classes-list">
+          <li><a href="fleet.html#economy">Эконом</a></li>
+          <li><a href="fleet.html#standard">Стандарт</a></li>
+          <li><a href="fleet.html#comfort">Комфорт</a></li>
+          <li><a href="fleet.html#comfort-plus">Комфорт+</a></li>
+          <li><a href="fleet.html#business">Бизнес</a></li>
+          <li><a href="fleet.html#minivan">Минивен</a></li>
+        </ul>
       </div>
     </div>
 
-    <div class="hero__stats hero-anim hero-anim--5">
+    <div class="hero__stats hero-anim hero-anim--6">
       <div class="hero-stat">
         <strong data-config="yearsOnMarket">20+</strong>
         <span>лет опыта на рынке перевозок</span>
@@ -328,7 +341,10 @@
               <span class="pill"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-users"></use></svg> до 4 пассажиров</span>
             </div>
             <p class="fleet-card__text">Практичный выбор для поездок по городу и недальних маршрутов.</p>
-            <a class="text-link" href="fleet.html#economy">Подробнее о классе <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+            <div class="fleet-card__actions">
+              <a class="text-link" href="fleet.html#economy">Подробнее <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+              <a class="btn btn--gold btn--sm fleet-card__order" href="?class=economy#lead-form">Заказать поездку</a>
+            </div>
           </div>
         </article>
         <article class="fleet-card reveal" style="--reveal-delay: 65ms">
@@ -343,7 +359,10 @@
               <span class="pill"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-users"></use></svg> до 4 пассажиров</span>
             </div>
             <p class="fleet-card__text">Универсальный класс для города и межгорода, деловых и семейных поездок.</p>
-            <a class="text-link" href="fleet.html#standard">Подробнее о классе <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+            <div class="fleet-card__actions">
+              <a class="text-link" href="fleet.html#standard">Подробнее <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+              <a class="btn btn--gold btn--sm fleet-card__order" href="?class=standard#lead-form">Заказать поездку</a>
+            </div>
           </div>
         </article>
         <article class="fleet-card reveal" style="--reveal-delay: 130ms">
@@ -358,7 +377,10 @@
               <span class="pill"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-users"></use></svg> до 4 пассажиров</span>
             </div>
             <p class="fleet-card__text">Автомобили для тех, кто ценит тишину, плавность хода и внимание к деталям.</p>
-            <a class="text-link" href="fleet.html#comfort">Подробнее о классе <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+            <div class="fleet-card__actions">
+              <a class="text-link" href="fleet.html#comfort">Подробнее <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+              <a class="btn btn--gold btn--sm fleet-card__order" href="?class=comfort#lead-form">Заказать поездку</a>
+            </div>
           </div>
         </article>
         <article class="fleet-card reveal" style="--reveal-delay: 195ms">
@@ -373,7 +395,10 @@
               <span class="pill"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-users"></use></svg> до 4 пассажиров</span>
             </div>
             <p class="fleet-card__text">Ещё более высокий уровень оснащения и комфорта для статусных поездок.</p>
-            <a class="text-link" href="fleet.html#comfort-plus">Подробнее о классе <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+            <div class="fleet-card__actions">
+              <a class="text-link" href="fleet.html#comfort-plus">Подробнее <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+              <a class="btn btn--gold btn--sm fleet-card__order" href="?class=comfort-plus#lead-form">Заказать поездку</a>
+            </div>
           </div>
         </article>
         <article class="fleet-card reveal" style="--reveal-delay: 260ms">
@@ -388,7 +413,10 @@
               <span class="pill"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-users"></use></svg> до 4 пассажиров</span>
             </div>
             <p class="fleet-card__text">Представительский класс для руководителей, деловых партнёров и особых случаев.</p>
-            <a class="text-link" href="fleet.html#business">Подробнее о классе <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+            <div class="fleet-card__actions">
+              <a class="text-link" href="fleet.html#business">Подробнее <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+              <a class="btn btn--gold btn--sm fleet-card__order" href="?class=business#lead-form">Заказать поездку</a>
+            </div>
           </div>
         </article>
         <article class="fleet-card reveal" style="--reveal-delay: 325ms">
@@ -403,7 +431,10 @@
               <span class="pill"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-users"></use></svg> до 7 пассажиров</span>
             </div>
             <p class="fleet-card__text">Просторный автомобиль для группы пассажиров, семьи или команды.</p>
-            <a class="text-link" href="fleet.html#minivan">Подробнее о классе <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+            <div class="fleet-card__actions">
+              <a class="text-link" href="fleet.html#minivan">Подробнее <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+              <a class="btn btn--gold btn--sm fleet-card__order" href="?class=minivan#lead-form">Заказать поездку</a>
+            </div>
           </div>
         </article>
     </div>
@@ -499,6 +530,107 @@
         </div>
         <p class="reviews__disclaimer" data-reviews-disclaimer><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-info"></use></svg><span>Отзывы выше — демонстрационные примеры для презентации сайта. Мы заменим их реальными отзывами клиентов после согласования с заказчиком.</span></p>
         <a class="btn btn--ghost btn--sm reviews__avito-link" data-avito-reviews-link href="#" target="_blank" rel="noopener noreferrer" hidden>Смотреть все отзывы на Авито <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--faq" id="faq" aria-labelledby="faq-title">
+  <div class="container">
+    <div class="faq-layout">
+      <div class="faq-intro reveal">
+        <span class="eyebrow">Вопросы и ответы</span>
+        <h2 class="section-title" id="faq-title">Частые вопросы <em>о поездках</em></h2>
+        <p class="section-lead">Собрали то, о чём спрашивают чаще всего. Если не нашли нужный ответ — напишите нам, подскажем.</p>
+        <div class="faq-intro__contacts">
+          <a class="btn btn--ghost btn--sm" href="contacts.html">Все контакты <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+        </div>
+      </div>
+
+      <div class="faq-list reveal" style="--reveal-delay: 100ms" data-faq>
+        <details class="faq-item">
+          <summary class="faq-item__question" id="faq-q1" aria-controls="faq-a1">
+            <span>Как заказать автомобиль?</span>
+            <span class="faq-item__toggle" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-item__answer" id="faq-a1" role="region" aria-labelledby="faq-q1">
+            <div class="faq-item__answer-inner">
+              <p>Оставьте заявку в форме на сайте, позвоните или напишите в WhatsApp либо Telegram. Укажите маршрут, дату, время и количество пассажиров — менеджер свяжется с вами, подберёт автомобиль и согласует детали поездки.</p>
+            </div>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary class="faq-item__question" id="faq-q2" aria-controls="faq-a2">
+            <span>Какие автомобили доступны?</span>
+            <span class="faq-item__toggle" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-item__answer" id="faq-a2" role="region" aria-labelledby="faq-q2">
+            <div class="faq-item__answer-inner">
+              <p>В автопарке шесть классов: Эконом, Стандарт, Комфорт, Комфорт+, Бизнес и Минивен. Конкретный автомобиль и вместимость зависят от класса и подтверждаются при согласовании заявки. Подробнее о классах — на странице <a href="fleet.html">«Автопарк»</a>.</p>
+            </div>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary class="faq-item__question" id="faq-q3" aria-controls="faq-a3">
+            <span>Можно ли заказать междугороднюю поездку?</span>
+            <span class="faq-item__toggle" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-item__answer" id="faq-a3" role="region" aria-labelledby="faq-q3">
+            <div class="faq-item__answer-inner">
+              <p>Да. Организуем междугородние поездки из Белгорода в другие города России: заранее согласуем маршрут, время выезда и остановки по пути, а класс автомобиля подберём под дальность поездки и количество пассажиров.</p>
+            </div>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary class="faq-item__question" id="faq-q4" aria-controls="faq-a4">
+            <span>Осуществляются ли трансферы?</span>
+            <span class="faq-item__toggle" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-item__answer" id="faq-a4" role="region" aria-labelledby="faq-q4">
+            <div class="faq-item__answer-inner">
+              <p>Да, трансферы входят в наши услуги: встреча в аэропорту или на вокзале, поездки на деловые встречи, торжества и мероприятия. Время и место подачи автомобиля согласуем заранее.</p>
+            </div>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary class="faq-item__question" id="faq-q5" aria-controls="faq-a5">
+            <span>Можно ли заказать автомобиль с водителем на несколько часов?</span>
+            <span class="faq-item__toggle" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-item__answer" id="faq-a5" role="region" aria-labelledby="faq-q5">
+            <div class="faq-item__answer-inner">
+              <p>Да. Автомобиль с водителем можно заказать на несколько часов, на день или на более длительный срок. Расскажите, сколько времени и какие поездки планируются, — подберём класс автомобиля и согласуем условия.</p>
+            </div>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary class="faq-item__question" id="faq-q6" aria-controls="faq-a6">
+            <span>Как рассчитывается стоимость поездки?</span>
+            <span class="faq-item__toggle" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-item__answer" id="faq-a6" role="region" aria-labelledby="faq-q6">
+            <div class="faq-item__answer-inner">
+              <p>Стоимость рассчитывается индивидуально после уточнения деталей поездки: маршрута, времени и класса автомобиля. Оставьте заявку или напишите в мессенджер — сориентируем по стоимости.</p>
+            </div>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary class="faq-item__question" id="faq-q7" aria-controls="faq-a7">
+            <span>Как связаться с компанией?</span>
+            <span class="faq-item__toggle" aria-hidden="true"></span>
+          </summary>
+          <div class="faq-item__answer" id="faq-a7" role="region" aria-labelledby="faq-q7">
+            <div class="faq-item__answer-inner">
+              <p>Позвоните по телефону, напишите в WhatsApp или Telegram либо оставьте заявку на сайте. Все контакты и ссылки на мессенджеры собраны на странице <a href="contacts.html">«Контакты»</a>.</p>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
   </div>
@@ -755,6 +887,10 @@
 </footer>
 
   
+<div class="floating-contacts" data-floating-contacts aria-label="Быстрая связь в мессенджерах">
+  <a class="floating-contacts__btn floating-contacts__btn--wa" data-whatsapp-link href="#" aria-label="Написать в WhatsApp" title="WhatsApp"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-whatsapp"></use></svg><span class="floating-contacts__tooltip" aria-hidden="true">WhatsApp</span></a>
+  <a class="floating-contacts__btn floating-contacts__btn--tg" data-telegram-link href="#" aria-label="Написать в Telegram" title="Telegram"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-telegram"></use></svg><span class="floating-contacts__tooltip" aria-hidden="true">Telegram</span></a>
+</div>
 <div class="mobile-bar" aria-label="Быстрая связь">
   <a class="mobile-bar__item" data-phone-link href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-phone"></use></svg><span>Позвонить</span></a>
   <a class="mobile-bar__item mobile-bar__item--wa" data-whatsapp-link href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-whatsapp"></use></svg><span>WhatsApp</span></a>

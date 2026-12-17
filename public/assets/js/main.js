@@ -722,6 +722,142 @@
   }
 
   // -------------------------------------------------------------------------
+  // 4.2. FAQ: плавное раскрытие и закрытие пунктов (на базе <details>)
+  // -------------------------------------------------------------------------
+
+  function initFaq() {
+    var items = $$('.faq-item');
+    if (!items.length) return;
+
+    function setInstant(item, open) {
+      var answer = $('.faq-item__answer', item);
+      var summary = $('.faq-item__question', item);
+      item.open = open;
+      item.classList.remove('is-animating');
+      if (answer) {
+        answer.style.height = '';
+        answer.style.opacity = '';
+        answer.style.overflow = '';
+      }
+      if (summary) summary.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    items.forEach(function (item) {
+      var summary = $('.faq-item__question', item);
+      var answer = $('.faq-item__answer', item);
+      if (!summary || !answer) return;
+
+      // Состояние для скринридеров синхронизируем с реальным состоянием <details>
+      summary.setAttribute('aria-expanded', item.open ? 'true' : 'false');
+
+      summary.addEventListener('click', function (event) {
+        event.preventDefault();
+        if (item.classList.contains('is-animating')) return;
+
+        if (prefersReducedMotion()) {
+          var willOpen = !item.open;
+          items.forEach(function (other) {
+            if (other !== item && other.open) setInstant(other, false);
+          });
+          setInstant(item, willOpen);
+          return;
+        }
+
+        items.forEach(function (other) {
+          if (other !== item && other.open) setInstant(other, false);
+        });
+
+        if (item.open) {
+          // Плавное закрытие: от текущей высоты к нулю
+          var startHeight = answer.offsetHeight;
+          var finishClose = function () {
+            if (!item.classList.contains('is-animating') || !item.open) return;
+            answer.removeEventListener('transitionend', onCloseEnd);
+            window.clearTimeout(fallbackId);
+            setInstant(item, false);
+          };
+          var onCloseEnd = function (e) {
+            if (e.target !== answer || e.propertyName !== 'height') return;
+            finishClose();
+          };
+          item.classList.add('is-animating');
+          answer.style.overflow = 'hidden';
+          answer.style.height = startHeight + 'px';
+          void answer.offsetWidth;
+          answer.style.height = '0px';
+          answer.style.opacity = '0';
+          answer.addEventListener('transitionend', onCloseEnd);
+          var fallbackId = window.setTimeout(finishClose, 420);
+        } else {
+          // Плавное открытие: от нуля к высоте содержимого
+          item.open = true;
+          summary.setAttribute('aria-expanded', 'true');
+          var targetHeight = answer.scrollHeight;
+          var finishOpen = function () {
+            if (!item.classList.contains('is-animating')) return;
+            answer.removeEventListener('transitionend', onOpenEnd);
+            window.clearTimeout(fallbackId);
+            item.classList.remove('is-animating');
+            answer.style.height = '';
+            answer.style.opacity = '';
+            answer.style.overflow = '';
+          };
+          var onOpenEnd = function (e) {
+            if (e.target !== answer || e.propertyName !== 'height') return;
+            finishOpen();
+          };
+          item.classList.add('is-animating');
+          answer.style.overflow = 'hidden';
+          answer.style.height = '0px';
+          answer.style.opacity = '0';
+          void answer.offsetWidth;
+          answer.style.height = targetHeight + 'px';
+          answer.style.opacity = '1';
+          answer.addEventListener('transitionend', onOpenEnd);
+          var fallbackId = window.setTimeout(finishOpen, 460);
+        }
+      });
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // 4.3. Плавающие кнопки мессенджеров: не перекрывают формы и карту
+  // -------------------------------------------------------------------------
+
+  function initFloatingContacts() {
+    var widget = $('[data-floating-contacts]');
+    if (!widget) return;
+
+    // На небольших экранах кнопки не показываем поверх первого экрана,
+    // чтобы не перекрывать заголовок, кнопки заказа и ссылки на классы.
+    function updateTopState() {
+      widget.classList.toggle('is-at-top', window.scrollY < window.innerHeight * 0.55);
+    }
+
+    updateTopState();
+    window.addEventListener('scroll', updateTopState, { passive: true });
+
+    var avoidTargets = $$('form[data-lead-form], .route-map, .faq-list');
+    if (!avoidTargets.length || !('IntersectionObserver' in window)) return;
+
+    var active = new Set();
+
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) active.add(entry.target);
+        else active.delete(entry.target);
+      });
+      widget.classList.toggle('is-suppressed', active.size > 0);
+    }, {
+      // Реагируем, когда форма, карта или список вопросов попадают в центральную часть экрана
+      rootMargin: '-14% 0px -22% 0px',
+      threshold: 0.08
+    });
+
+    avoidTargets.forEach(function (target) { observer.observe(target); });
+  }
+
+  // -------------------------------------------------------------------------
   // 5. Формы: валидация, отправка, WhatsApp
   // -------------------------------------------------------------------------
 
@@ -1080,6 +1216,8 @@
     initReveal();
     initCounters();
     initReviews();
+    initFaq();
+    initFloatingContacts();
     initForms();
 
     // Если класс автомобиля выбран по ссылке и на странице есть форма —
