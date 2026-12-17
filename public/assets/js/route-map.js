@@ -14,8 +14,9 @@
 (function () {
   'use strict';
 
-  var ROUTES_URL = 'assets/data/routes.json';
-  var BASEMAP_URL = 'assets/data/basemap.json';
+  // ?v=2 сбрасывает старые версии данных из кеша браузеров после обновления сайта
+  var ROUTES_URL = 'assets/data/routes.json?v=2';
+  var BASEMAP_URL = 'assets/data/basemap.json?v=2';
 
   // Публичный демо-сервер OSRM (FOSSGIS). Для высоконагруженного проекта лучше
   // поднять собственный OSRM/GraphHopper/Valhalla и заменить этот адрес.

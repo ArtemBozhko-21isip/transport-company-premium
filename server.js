@@ -410,15 +410,18 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: '20kb', strict: true }));
 
-// Раздача статики. extensions: ['html'] позволяет открывать /services вместо /services.html
+// Раздача статики. extensions: ['html'] позволяет открывать /services вместо /services.html.
+// У статических файлов нет хеша в имени, поэтому долгий max-age после деплоя оставлял бы
+// у посетителей старые JS/CSS/JSON. Отдаём no-cache + ETag: браузер каждый раз
+// ревалидирует файл и получает 304, если он не изменился.
 app.use(
   express.static(PUBLIC_DIR, {
     extensions: ['html'],
-    maxAge: IS_PRODUCTION ? '1d' : 0,
-    setHeaders(res, filePath) {
-      if (filePath.endsWith('.html')) {
-        res.setHeader('Cache-Control', IS_PRODUCTION ? 'no-cache' : 'no-store');
-      }
+    etag: true,
+    lastModified: true,
+    maxAge: 0,
+    setHeaders(res) {
+      res.setHeader('Cache-Control', IS_PRODUCTION ? 'no-cache' : 'no-store');
     }
   })
 );
