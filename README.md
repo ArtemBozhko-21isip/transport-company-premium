@@ -442,10 +442,19 @@ transport-company-premium/
     ├── sitemap.xml
     └── assets/
         ├── css/
-        │   └── style.css
+        │   ├── style.css
+        │   └── route-map.css
+        ├── data/
+        │   └── routes.json
         ├── js/
         │   ├── config.js
-        │   └── main.js
+        │   ├── main.js
+        │   └── route-map.js
+        ├── vendor/
+        │   └── leaflet/
+        │       ├── leaflet.js
+        │       ├── leaflet.css
+        │       └── LICENSE
         ├── fonts/
         │   ├── montserrat-normal-cyrillic.woff2
         │   ├── montserrat-normal-latin.woff2
@@ -491,7 +500,7 @@ transport-company-premium/
 - [ ] Проверить `alt` у заменённых фотографий.
 - [ ] Заполнить `data/reviews.json` реальными отзывами с Авито (раздел 5.4) — демонстрационные отзывы и дисклеймер заменятся автоматически. Либо оставить демо-отзывы до получения реальных.
 - [ ] Подтвердить график работы (сейчас `Круглосуточно` — заглушка из ТЗ).
-- [ ] Вставить Яндекс Карту или Google Maps в блок на `contacts.html` вместо стилизованной схемы (`TODO: ВСТАВИТЬ ЯНДЕКС КАРТУ ИЛИ GOOGLE MAPS`).
+- [ ] Карта маршрутов на `contacts.html` уже реализована (Leaflet + OpenStreetMap, данные в `public/assets/data/routes.json`). При высоком трафике стоит перевести тайлы на коммерческого провайдера (см. раздел 9) и при необходимости дополнить список городов в `routes.json`.
 - [ ] После привязки собственного домена заменить `https://transport-company-premium.onrender.com` в `<link rel="canonical">`, Open Graph (`og:url`, `og:image`), `robots.txt`, `sitemap.xml`.
 - [ ] Настроить HTTPS и при необходимости reverse proxy (Nginx/IIS): `NODE_ENV=production` и `TRUST_PROXY=1` (на Render `TRUST_PROXY=1` уже задан в `render.yaml`).
 - [ ] При деплое на Render с постоянным хранением заявок — платный план + Persistent Disk + `DATA_DIR=/var/data` (см. раздел «Деплой на Render»).
@@ -507,6 +516,7 @@ transport-company-premium/
 - Favicon, `robots.txt`, `sitemap.xml` (с комментариями о замене домена).
 - Шрифты Playfair Display и Montserrat подключены локально из `public/assets/fonts/` (вариативные woff2, кириллица + латиница); внешних запросов к Google Fonts нет. Главные шрифты и hero-изображение предзагружаются через `<link rel="preload">`.
 - Content Security Policy и защитные заголовки (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) настроены в `server.js`.
+- **Интерактивная карта маршрутов** на `contacts.html`: Leaflet 1.9.4 подключён локально (`public/assets/vendor/leaflet/`), стили изолированы в `public/assets/css/route-map.css`, логика — в `public/assets/js/route-map.js`, данные — в `public/assets/data/routes.json` (87 уникальных административных центров, 89 субъектов РФ с учётом Москвы и Санкт-Петербурга как центров двух субъектов, 86 направлений из Белгорода). Тайлы — стандартные OpenStreetMap (`https://tile.openstreetmap.org`), тёмное оформление сделано CSS-фильтром. Атрибуция «© OpenStreetMap contributors» и Leaflet видна под картой. Бесплатные тайлы OSM предоставляются по OSMF Tile Usage Policy для умеренной нагрузки; для высоконагруженного коммерческого проекта подключите коммерческий tile-провайдер (смените `TILE_URL` в `route-map.js` и добавьте его домен в `img-src` CSP). Секретные API-ключи не используются.
 - `alt` у всех изображений; `aria-label` у иконочных кнопок; `aria-expanded` и управление с клавиатуры в мобильном меню (Esc, Tab, возврат фокуса).
 - Видимые focus-состояния, skip-link «Перейти к основному содержанию».
 - Поддержка `prefers-reduced-motion`: отключаются анимации появления, счётчики, пульсация карты, плавная прокрутка.
@@ -543,6 +553,7 @@ transport-company-premium/
 - [x] CSP и защитные заголовки; сайт работает без внешних запросов (шрифты и изображения локальные).
 - [x] Клик по всей карточке услуги открывает страницу услуги; ссылки имеют доступные `aria-label`.
 - [x] `TRUST_PROXY=1` проверен: лимит считается по `X-Forwarded-For`; без переменной заголовок игнорируется.
+- [x] Карта маршрутов: 38/38 проверок — 87 маркеров и 86 линий, все маркеры в начальном обзоре России, 89 субъектов / 86 направлений, реальные координаты (включая Анадырь, Владивосток, Калининград, Мурманск, Якутск, Махачкалу, Симферополь, новые регионы), подписи без наложений, hover-подсказка, тёмная панель города с точным текстом, выделение маршрута и приглушение остальных, «Уточнить поездку» с автозаполнением формы, «Вернуться к Белгороду», «Показать всю Россию», zoom-кнопки, мобильный тап и панель под картой, reduced-motion, отсутствие ошибок CSP/JS.
 
 **Адаптивность и вёрстка**
 

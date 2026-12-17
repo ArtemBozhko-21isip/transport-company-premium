@@ -34,9 +34,13 @@
   <!-- Preload главного изображения (LCP) -->
   <link rel="preload" as="image" href="assets/images/hero/hero-contacts.jpg" fetchpriority="high">
 
+  <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/route-map.css">
   <script src="assets/js/config.js" defer></script>
   <script src="assets/js/main.js" defer></script>
+  <script src="assets/vendor/leaflet/leaflet.js" defer></script>
+  <script src="assets/js/route-map.js" defer></script>
 </head>
 <body data-page="contacts">
   <a class="skip-link" href="#main">Перейти к основному содержанию</a>
@@ -173,101 +177,54 @@
       </div>
     </div>
 
-    <div class="map-block reveal">
-      <div class="map-block__info">
-        <span class="eyebrow">Зона обслуживания</span>
-        <h2 class="map-block__title">Белгород и междугородние поездки <em>по всей России</em></h2>
-        <p class="map-block__text">Основная точка старта — Белгород. Организуем поездки по городу и области, а также междугородние маршруты в другие города России.</p>
-
-        <ul class="map-list">
-          <li>
-            <span class="map-list__dot" aria-hidden="true"></span>
-            <div><strong>По Белгороду и области</strong><span>Подача автомобиля в согласованное с вами место</span></div>
-          </li>
-          <li>
-            <span class="map-list__dot" aria-hidden="true"></span>
-            <div><strong>Междугородние маршруты</strong><span>Поездки в другие города России с расчётом маршрута и времени</span></div>
-          </li>
-          <li>
-            <span class="map-list__dot" aria-hidden="true"></span>
-            <div><strong>Трансферы и деловые поездки</strong><span>Аэропорты, вокзалы, встречи, мероприятия и командировки</span></div>
-          </li>
-        </ul>
-
-        <p class="map-block__foot"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-info"></use></svg><span>Адрес офиса не указан: автомобиль подаём в согласованное с вами место.</span></p>
+    <div class="route-geo">
+      <div class="route-geo__head reveal">
+        <span class="badge route-geo__badge"><span class="badge__dot" aria-hidden="true"></span>ГЕОГРАФИЯ ПОЕЗДОК</span>
+        <h2 class="section-title" id="geo-title">Из Белгорода — <em>по всей России</em></h2>
+        <p class="section-lead">Организуем пассажирские перевозки по Белгороду, области и междугородним направлениям. Подберём автомобиль и согласуем маршрут с учётом ваших пожеланий.</p>
       </div>
 
-      <div class="map-block__visual">
-        <!-- TODO: ВСТАВИТЬ ЯНДЕКС КАРТУ ИЛИ GOOGLE MAPS -->
-        <!-- Сейчас здесь стилизованная схема региона работы, а не карта офиса -->
-        <div class="map-canvas" role="img" aria-label="Стилизованная схема зоны обслуживания: Белгород и междугородние маршруты по России">
-          <svg class="map-canvas__svg" viewBox="0 0 640 520" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <defs>
-              <radialGradient id="mapGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(190 372) rotate(90) scale(300 340)">
-                <stop stop-color="#D4AF37" stop-opacity=".2"/>
-                <stop offset="1" stop-color="#D4AF37" stop-opacity="0"/>
-              </radialGradient>
-              <pattern id="mapGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-                <path d="M40 0H0V40" stroke="rgba(245,245,245,.045)" stroke-width="1"/>
-              </pattern>
-            </defs>
-
-            <rect width="640" height="520" fill="url(#mapGrid)"/>
-            <rect width="640" height="520" fill="url(#mapGlow)"/>
-
-            <!-- Абстрактный контур территории -->
-            <path d="M92 290c34-88 76-160 172-190 78-24 166-30 228 4 66 36 86 112 58 178-24 58-8 110-66 152-64 46-162 58-248 34-84-24-146-72-144-178Z" fill="rgba(212,175,55,.035)" stroke="rgba(212,175,55,.14)" stroke-width="1.2"/>
-            <path d="M70 356c84 14 134-30 200-16 84 18 120 74 206 52 44-12 80-36 108-74" stroke="rgba(245,245,245,.07)" stroke-width="1" stroke-dasharray="3 7"/>
-            <path d="M118 170c68-22 108 14 170 2 72-14 112-50 186-26" stroke="rgba(245,245,245,.06)" stroke-width="1" stroke-dasharray="3 7"/>
-
-            <!-- Маршруты из Белгорода -->
-            <g stroke="#D4AF37" stroke-linecap="round">
-              <path d="M196 366C154 322 134 248 150 168" stroke-opacity=".5" stroke-width="1.5" stroke-dasharray="4 7"/>
-              <path d="M196 366C220 310 232 226 248 158" stroke-opacity=".7" stroke-width="1.8" stroke-dasharray="5 7"/>
-              <path d="M196 366C248 348 286 322 312 294" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="4 7"/>
-              <path d="M196 366C216 398 250 430 286 448" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="4 7"/>
-              <path d="M196 366C150 352 122 330 100 302" stroke-opacity=".45" stroke-width="1.4" stroke-dasharray="4 7"/>
-            </g>
-
-            <!-- Города-направления -->
-            <g font-family="Montserrat, Arial, sans-serif" font-size="11" fill="#A0A5B1" letter-spacing=".4">
-              <g><circle cx="248" cy="158" r="4.5" fill="#0B0D10" stroke="#D4AF37" stroke-width="2"/><text x="260" y="156" fill="#F5F5F5" font-size="12" font-weight="600">Москва</text></g>
-              <g><circle cx="150" cy="168" r="3.5" fill="#0B0D10" stroke="#D4AF37" stroke-opacity=".8" stroke-width="1.5"/><text x="138" y="146" text-anchor="end">Санкт-Петербург</text></g>
-              <g><circle cx="312" cy="294" r="3.5" fill="#0B0D10" stroke="#D4AF37" stroke-opacity=".8" stroke-width="1.5"/><text x="324" y="292">Воронеж</text></g>
-              <g><circle cx="286" cy="448" r="3.5" fill="#0B0D10" stroke="#D4AF37" stroke-opacity=".8" stroke-width="1.5"/><text x="298" y="452">Ростов-на-Дону</text></g>
-              <g><circle cx="100" cy="302" r="3.5" fill="#0B0D10" stroke="#D4AF37" stroke-opacity=".8" stroke-width="1.5"/><text x="112" y="322" text-anchor="start">Курск</text></g>
-            </g>
-
-            <!-- Белгород -->
-            <g>
-              <circle class="map-pulse" cx="196" cy="366" r="20" stroke="#D4AF37" stroke-opacity=".45" stroke-width="1"/>
-              <circle cx="196" cy="366" r="20" stroke="#D4AF37" stroke-opacity=".28" stroke-width="1"/>
-              <circle cx="196" cy="366" r="11" fill="rgba(212,175,55,.16)" stroke="#D4AF37" stroke-width="1.5"/>
-              <circle cx="196" cy="366" r="4.5" fill="#E5C158"/>
-              <text x="196" y="404" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="14" font-weight="700" fill="#F5F5F5" letter-spacing=".8">БЕЛГОРОД</text>
-              <text x="196" y="422" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="9.5" fill="#A0A5B1" letter-spacing="1.8">ТОЧКА СТАРТА</text>
-            </g>
-
-            <!-- Компас -->
-            <g transform="translate(572 64)" opacity=".7">
-              <circle r="24" stroke="rgba(212,175,55,.3)" stroke-width="1"/>
-              <path d="M0-17 4-4 0 0-4-4Z" fill="#D4AF37"/>
-              <path d="M0 17 4 4 0 0-4 4Z" fill="rgba(245,245,245,.28)"/>
-              <text x="0" y="-30" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="9" fill="#D4AF37" letter-spacing="1.5">С</text>
-            </g>
-
-            <!-- Подпись "Россия" -->
-            <text x="528" y="454" text-anchor="end" font-family="'Playfair Display', Georgia, serif" font-size="46" font-style="italic" fill="rgba(245,245,245,.06)">Россия</text>
-          </svg>
-          <div class="map-canvas__legend">
-            <span class="map-canvas__legend-dot" aria-hidden="true"></span>
-            <span>Белгород — центр работы</span>
-            <span class="map-canvas__legend-sep" aria-hidden="true"></span>
-            <span>Междугородние направления</span>
+      <div class="route-map reveal" data-route-map>
+        <div class="route-map__toolbar">
+          <div class="route-map__stats">
+            <span class="route-map__stat"><strong data-map-subjects>89</strong><span>субъектов РФ</span></span>
+            <span class="route-map__stat"><strong data-map-destinations>86</strong><span>направлений из Белгорода</span></span>
           </div>
-          <span class="map-canvas__caption">Стилизованная схема зоны обслуживания · не является картой</span>
+          <div class="route-map__actions">
+            <button class="btn btn--ghost btn--sm route-map__btn" type="button" data-map-home>Вернуться к Белгороду</button>
+            <button class="btn btn--ghost btn--sm route-map__btn" type="button" data-map-fit>Показать всю Россию</button>
+          </div>
+        </div>
+
+        <div class="route-map__canvas-wrap">
+          <div class="route-map__canvas" id="route-map" role="application" aria-label="Интерактивная карта России: направления пассажирских перевозок из Белгорода"></div>
+          <div class="route-map__loading" data-map-loading>Загружаем карту…</div>
+
+          <aside class="route-panel" data-route-panel aria-live="polite" hidden>
+            <button class="route-panel__close" type="button" aria-label="Закрыть информацию о городе" data-route-close><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg></button>
+            <span class="route-panel__eyebrow">Направление из Белгорода</span>
+            <h3 class="route-panel__title" data-route-title>Выберите город на карте</h3>
+            <p class="route-panel__region" data-route-region></p>
+            <p class="route-panel__text" data-route-text>Нажмите на маркер города, чтобы уточнить возможность поездки.</p>
+            <div class="route-panel__actions">
+              <a class="btn btn--gold btn--sm" href="#lead-form" data-route-form>Уточнить поездку</a>
+              <a class="btn btn--whatsapp btn--sm" href="#" target="_blank" rel="noopener noreferrer" data-route-whatsapp>WhatsApp</a>
+            </div>
+          </aside>
+        </div>
+
+        <div class="route-map__footer">
+          <div class="route-map__legend" aria-label="Обозначения на карте">
+            <span class="route-map__legend-item"><span class="route-map__legend-hub" aria-hidden="true"></span>Белгород — точка отправления</span>
+            <span class="route-map__legend-item"><span class="route-map__legend-line" aria-hidden="true"></span>Возможные направления</span>
+            <span class="route-map__legend-item"><span class="route-map__legend-city" aria-hidden="true"></span>Административные центры</span>
+          </div>
+          <div class="route-map__attribution">Карта: Leaflet · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></div>
         </div>
       </div>
+
+      <p class="route-map__caption reveal">На карте представлены возможные направления поездок. Доступность конкретного маршрута уточняйте при оформлении заявки.</p>
+      <noscript><p class="route-map__caption">Для интерактивной карты включите JavaScript. Возможность поездки в любой город России уточняйте по телефону или в WhatsApp.</p></noscript>
     </div>
   </div>
 </section>
