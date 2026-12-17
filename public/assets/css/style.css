@@ -4817,14 +4817,33 @@ body.nav-open .floating-contacts {
   letter-spacing: 0.11em;
 }
 
+/* Планшеты: карта уже не десктопная по пропорциям, но и не узкий смартфон —
+   подбираем высоту по ширине, чтобы над Россией и под ней не оставалось пустоты. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .route-map--home .route-map__canvas {
+    height: clamp(360px, 56vw, 560px);
+    min-height: 0;
+  }
+}
+
 @media (max-width: 767px) {
+  .section--home-map .section-head--center {
+    margin-bottom: 28px;
+  }
+
+  .section--home-map .section-lead {
+    margin-top: 14px;
+  }
+
   .route-map--home {
     border-radius: 20px 20px 0 0;
   }
 
+  /* Адаптивная высота: Россия имеет широкие пропорции, поэтому на смартфонах
+     уменьшаем вертикальные поля и не делаем карту неоправданно высокой. */
   .route-map--home .route-map__canvas {
-    height: 510px;
-    min-height: 510px;
+    height: clamp(290px, 78vw, 380px);
+    min-height: 0;
   }
 
   .route-map-cta {

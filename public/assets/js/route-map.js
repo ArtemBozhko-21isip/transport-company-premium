@@ -37,6 +37,32 @@
   var OSM_TILE_MIN_ZOOM = 5;
   var MAP_MAX_ZOOM = 10;
 
+  // На компактных экранах (смартфоны и планшеты) интерактивные маркеры группируются
+  // в кластеры, чтобы точки не перекрывали друг друга; на десктопе композиция прежняя.
+  var COMPACT_MAP_MAX_WIDTH = 820;
+  var CLUSTER_MAX_ZOOM = 6;
+  var PRIMARY_CITY_LIMIT = 26;
+
+  // Порядок значимости городов для подписей и выбора главного города кластера.
+  // Используются только названия существующих направлений; координаты не меняются.
+  var CITY_SIGNIFICANCE_ORDER = [
+    'Москва', 'Санкт-Петербург', 'Новосибирск', 'Екатеринбург', 'Казань',
+    'Нижний Новгород', 'Челябинск', 'Самара', 'Омск', 'Ростов-на-Дону',
+    'Уфа', 'Красноярск', 'Воронеж', 'Пермь', 'Волгоград', 'Краснодар',
+    'Саратов', 'Тюмень', 'Иркутск', 'Хабаровск', 'Владивосток', 'Ярославль',
+    'Махачкала', 'Томск', 'Оренбург', 'Кемерово', 'Рязань', 'Астрахань',
+    'Пенза', 'Липецк', 'Тула', 'Курск', 'Ставрополь', 'Ульяновск', 'Тверь',
+    'Брянск', 'Иваново', 'Симферополь', 'Архангельск', 'Владимир', 'Чита',
+    'Калуга', 'Смоленск', 'Вологда', 'Курган', 'Орёл', 'Мурманск', 'Тамбов',
+    'Владикавказ', 'Грозный', 'Петрозаводск', 'Кострома', 'Севастополь',
+    'Йошкар-Ола', 'Саранск', 'Чебоксары', 'Ижевск', 'Псков', 'Великий Новгород',
+    'Киров', 'Магадан', 'Якутск'
+  ];
+  var CITY_SIGNIFICANCE = {};
+  CITY_SIGNIFICANCE_ORDER.forEach(function (name, index) {
+    CITY_SIGNIFICANCE[name] = index + 1;
+  });
+
   // Публичный геокодер Nominatim (OpenStreetMap). Бесплатный сервис без SLA:
   // запросы ограничены по частоте, результаты кэшируются. Для замены сервиса
   // достаточно изменить endpoint и функцию normalizeGeocoderResults().
@@ -635,13 +661,22 @@
       explainEl.textContent = totalSubjects + ' субъектов РФ и ' + destinations + ' направлений: Москва и Санкт-Петербург — административные центры двух субъектов каждый, а Белгород — точка отправления. Через поиск можно построить маршрут до любого другого населённого пункта России.';
     }
 
+    // На сенсорных экранах карта не перехватывает свайпы: вертикальный жест прокручивает
+    // страницу, а масштаб меняется кнопками +/−, двойным касанием или щипком.
+    // На устройствах с мышью перетаскивание карты остаётся доступным.
+    var coarsePointer = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
     var map = L.map(mapEl, {
       zoomControl: false,
       attributionControl: false,
+      dragging: !coarsePointer,
       minZoom: 1.25,
       maxZoom: MAP_MAX_ZOOM,
       zoomSnap: 0.25,
       zoomDelta: 0.5,
+      // Колесо мыши над картой прокручивает страницу, а не приближает карту:
+      // масштаб меняется кнопками +/−, двойным щелчком или щипком на сенсорном экране.
+      scrollWheelZoom: false,
       wheelPxPerZoomLevel: 90,
       worldCopyJump: false,
       fadeAnimation: !prefersReducedMotion(),
@@ -722,15 +757,47 @@
           style: function (feature) {
             var isRussia = feature.properties && feature.properties.iso === 'RUS';
             return {
-              color: isRussia ? 'rgba(212,175,55,0.38)' : 'rgba(145,160,180,0.16)',
-              weight: isRussia ? 0.9 : 0.55,
+              color: isRussia ? 'rgba(212,175,55,0.56)' : 'rgba(158,178,204,0.32)',
+              weight: isRussia ? 1.1 : 0.7,
               opacity: 1,
-              fillColor: isRussia ? '#111922' : '#0F151D',
+              fillColor: isRussia ? '#121B25' : '#101720',
               fillOpacity: 1,
+              lineJoin: 'round',
+              className: 'country-boundary'
+            };
+          }
+        }).addTo(map);
+        map.eachLayer(function (layer) {
+          if (layer._path && layer.options && layer.options.className === 'country-boundary') {
+            L.DomUtil.addClass(layer._path, 'country-boundary');
+          }
+        });
+      }
+
+      // Границы регионов России (Natural Earth admin-1) — чуть заметнее на тёмном фоне
+      if (basemap.regions && basemap.regions.features && basemap.regions.features.length) {
+        var regionsLayer = L.geoJSON(basemap.regions, {
+          pane: 'basePane',
+          renderer: baseRenderer,
+          interactive: false,
+          style: function () {
+            return {
+              color: 'rgba(150,174,202,0.3)',
+              weight: 0.6,
+              opacity: 0.85,
+              fill: false,
               lineJoin: 'round'
             };
           }
         }).addTo(map);
+        regionsLayer.eachLayer(function (layer) {
+          if (layer._path) L.DomUtil.addClass(layer._path, 'region-boundary');
+          if (layer.eachLayer) {
+            layer.eachLayer(function (sub) {
+              if (sub._path) L.DomUtil.addClass(sub._path, 'region-boundary');
+            });
+          }
+        });
       }
 
       var waterRenderer = L.svg({ pane: 'waterPane', padding: 0.7 });
@@ -740,7 +807,7 @@
           renderer: waterRenderer,
           interactive: false,
           style: function () {
-            return { color: 'rgba(126,155,180,0.22)', weight: 0.6, fillColor: '#080C11', fillOpacity: 1 };
+            return { color: 'rgba(130,163,192,0.38)', weight: 0.7, fillColor: '#070B10', fillOpacity: 1 };
           }
         }).addTo(map);
       }
@@ -750,7 +817,7 @@
           renderer: waterRenderer,
           interactive: false,
           style: function () {
-            return { color: 'rgba(110,145,172,0.34)', weight: 0.8, opacity: 0.75, fillOpacity: 0 };
+            return { color: 'rgba(124,164,194,0.44)', weight: 0.85, opacity: 0.8, fillOpacity: 0 };
           }
         }).addTo(map);
       }
@@ -777,6 +844,8 @@
 
     var markers = [];
     var routes = [];
+    var clusterLayer = L.layerGroup().addTo(map);
+    var activeClusters = [];
     var activeCity = null;
     var hoverCity = null;
     var activeTrigger = null;
@@ -860,6 +929,358 @@
       markers.push({ city: city, marker: marker, line: line });
       if (line) routes.push({ city: city, line: line });
     });
+
+    // ---------- Кластеризация интерактивных маркеров на компактных экранах ----------
+
+    function isCompactLayout() {
+      return mapEl.clientWidth < COMPACT_MAP_MAX_WIDTH;
+    }
+
+    function isPrimaryCity(city) {
+      var rank = CITY_SIGNIFICANCE[city.name];
+      return Boolean(city.origin || city.major || (rank != null && rank <= PRIMARY_CITY_LIMIT));
+    }
+
+    function setMarkerClusterHidden(entry, hidden) {
+      if (!entry || !entry.city) return;
+      if (entry.city.custom || entry.city.origin) return;
+      var el = entry.marker.getElement();
+      if (!el) return;
+      el.classList.toggle('is-cluster-hidden', Boolean(hidden));
+      if (hidden) {
+        el.classList.remove('is-label-visible', 'is-label-left', 'is-label-right', 'is-label-below');
+      }
+    }
+
+    function clusterRadiusForZoom(zoom) {
+      if (zoom < 2) return 30;
+      if (zoom < 3) return 31;
+      if (zoom < 4) return 30;
+      if (zoom < 5) return 27;
+      return 25;
+    }
+
+    function clearClusterMarkers() {
+      clusterLayer.clearLayers();
+      activeClusters = [];
+    }
+
+    function clusterBubbleSize(count) {
+      if (count >= 20) return 42;
+      if (count >= 10) return 38;
+      if (count >= 5) return 34;
+      return 30;
+    }
+
+    function createClusterMarker(group) {
+      var members = group.members;
+      var count = members.length;
+      var dominantEntry = members.slice().sort(function (a, b) {
+        return cityPriority(a.entry.city) - cityPriority(b.entry.city);
+      })[0].entry;
+      var dominantCity = dominantEntry.city;
+      var labelText = dominantCity.name;
+      var size = clusterBubbleSize(count);
+      var centerPoint = L.point(group.sumX / count, group.sumY / count);
+      var latlng = map.containerPointToLatLng(centerPoint);
+      var html = '<span class="route-cluster" aria-hidden="true">' +
+        '<span class="route-cluster__badge" style="width:' + size + 'px;height:' + size + 'px;font-size:' + (size >= 38 ? 13 : 12) + 'px">' + count + '</span>' +
+        '<span class="route-cluster__label">' + escapeHtml(labelText) + '</span>' +
+        '</span>';
+      var icon = L.divIcon({
+        className: 'route-cluster-wrap',
+        html: html,
+        iconSize: [44, 44],
+        iconAnchor: [22, 22]
+      });
+      var names = members.map(function (m) { return m.entry.city.name; });
+      var title = 'Группа из ' + count + ' городов, включая ' + dominantCity.name + ' — нажмите, чтобы приблизить';
+      var marker = L.marker(latlng, {
+        icon: icon,
+        keyboard: true,
+        title: title,
+        alt: title,
+        riseOnHover: true,
+        zIndexOffset: 500
+      }).addTo(clusterLayer);
+      var el = marker.getElement();
+      if (el) {
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', title);
+      }
+      marker.on('click', function (event) {
+        if (event && event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
+        var bounds = L.latLngBounds(members.map(function (m) { return [m.entry.city.lat, m.entry.city.lng]; }));
+        if (!bounds.isValid()) return;
+        var currentZoom = map.getZoom();
+        var fitZoom = map.getBoundsZoom(bounds, false, L.point(64, 64));
+        var targetMax = Math.max(currentZoom + 1, Math.min(8, fitZoom));
+        map.fitBounds(bounds, {
+          paddingTopLeft: [30, 30],
+          paddingBottomRight: [30, 30],
+          maxZoom: targetMax,
+          animate: !prefersReducedMotion(),
+          duration: 0.65
+        });
+      });
+      activeClusters.push({
+        marker: marker,
+        element: el,
+        members: members,
+        dominant: dominantCity,
+        labelText: labelText,
+        latlng: latlng,
+        priority: cityPriority(dominantCity) - 0.5
+      });
+      // Для отладки/тестов: состав кластера без раскрытия внутренних ссылок наружу
+      if (el) {
+        el.setAttribute('data-cluster-count', String(count));
+        el.setAttribute('data-cluster-cities', names.slice(0, 12).join(', '));
+      }
+    }
+
+    function updateMarkerClusters() {
+      clearClusterMarkers();
+      var compact = isCompactLayout();
+      root.classList.toggle('is-compact-map', compact);
+
+      if (!compact) {
+        markers.forEach(function (item) { setMarkerClusterHidden(item, false); });
+        return;
+      }
+
+      var zoom = map.getZoom();
+      if (zoom >= CLUSTER_MAX_ZOOM) {
+        markers.forEach(function (item) { setMarkerClusterHidden(item, false); });
+        return;
+      }
+
+      var width = mapEl.clientWidth;
+      var height = mapEl.clientHeight;
+      var candidates = [];
+      markers.forEach(function (item) {
+        var city = item.city;
+        if (!city || city.custom) {
+          setMarkerClusterHidden(item, false);
+          return;
+        }
+        if (city.origin || city === activeCity) {
+          setMarkerClusterHidden(item, false);
+          return;
+        }
+        var pt = map.latLngToContainerPoint([city.lat, city.lng]);
+        if (pt.x < -90 || pt.y < -90 || pt.x > width + 90 || pt.y > height + 90) {
+          setMarkerClusterHidden(item, true);
+          return;
+        }
+        candidates.push({ entry: item, x: pt.x, y: pt.y });
+      });
+
+      candidates.sort(function (a, b) {
+        return cityPriority(a.entry.city) - cityPriority(b.entry.city);
+      });
+
+      var radius = clusterRadiusForZoom(zoom);
+      var groups = [];
+      candidates.forEach(function (point) {
+        var bestGroup = null;
+        var bestDistance = radius;
+        for (var g = 0; g < groups.length; g += 1) {
+          var group = groups[g];
+          var gx = group.sumX / group.count;
+          var gy = group.sumY / group.count;
+          var distance = Math.hypot(point.x - gx, point.y - gy);
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            bestGroup = group;
+          }
+        }
+        if (!bestGroup) {
+          bestGroup = { members: [], sumX: 0, sumY: 0, count: 0 };
+          groups.push(bestGroup);
+        }
+        bestGroup.members.push(point);
+        bestGroup.sumX += point.x;
+        bestGroup.sumY += point.y;
+        bestGroup.count += 1;
+      });
+
+      var originPoint = map.latLngToContainerPoint([origin.lat, origin.lng]);
+      var originLabelW = labelWidthFor(origin.name) + 30;
+      var forbiddenRects = [
+        { left: originPoint.x - 21, right: originPoint.x + 21, top: originPoint.y - 21, bottom: originPoint.y + 21 },
+        // На компактных экранах подпись Белгорода размещается под маркером
+        { left: originPoint.x - originLabelW / 2, right: originPoint.x + originLabelW / 2, top: originPoint.y + 17, bottom: originPoint.y + 54 }
+      ];
+      // Кластеры не должны прятаться под кнопками масштаба
+      var zoomControlEl = root.querySelector('.leaflet-control-zoom');
+      if (zoomControlEl) {
+        var zoomControlRect = zoomControlEl.getBoundingClientRect();
+        var mapBox = mapEl.getBoundingClientRect();
+        if (zoomControlRect.width && zoomControlRect.height) {
+          forbiddenRects.push({
+            left: zoomControlRect.left - mapBox.left - 4,
+            right: zoomControlRect.right - mapBox.left + 4,
+            top: zoomControlRect.top - mapBox.top - 4,
+            bottom: zoomControlRect.bottom - mapBox.top + 4
+          });
+        }
+      }
+      if (activeCity && !activeCity.origin) {
+        var activePoint = map.latLngToContainerPoint([activeCity.lat, activeCity.lng]);
+        forbiddenRects.push({
+          left: activePoint.x - 17,
+          right: activePoint.x + 17,
+          top: activePoint.y - 17,
+          bottom: activePoint.y + 17
+        });
+        // Соседние одиночные маркеры рядом с выбранным пунктом тоже убираем под кластер,
+        // чтобы они не перекрывали его маркер
+        groups.forEach(function (group) {
+          if (group.count !== 1) return;
+          var p = group.members[0];
+          if (Math.hypot(p.x - activePoint.x, p.y - activePoint.y) < 34) {
+            setMarkerClusterHidden(p.entry, true);
+            group.hiddenNearActive = true;
+          }
+        });
+        groups = groups.filter(function (group) { return !group.hiddenNearActive; });
+      }
+
+      function groupBubbleRect(group) {
+        var r = clusterBubbleSize(group.count) / 2;
+        var cx = group.sumX / group.count;
+        var cy = group.sumY / group.count;
+        return { left: cx - r, right: cx + r, top: cy - r, bottom: cy + r };
+      }
+
+      function rectsIntersect(a, b, pad) {
+        return a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
+      }
+
+      function isVisibleSingle(group) {
+        return group.count === 1 && (zoom >= 3 || isPrimaryCity(group.members[0].entry.city));
+      }
+
+      function mergePair(target, source, index) {
+        target.members = target.members.concat(source.members);
+        target.sumX += source.sumX;
+        target.sumY += source.sumY;
+        target.count += source.count;
+        if (index != null) groups.splice(index, 1);
+      }
+
+      function mergeRadius(group) {
+        return group.count > 1 ? clusterBubbleSize(group.count) / 2 + 3 : 10;
+      }
+
+      function mergeOverlappingGroups() {
+        var changed = true;
+        while (changed) {
+          changed = false;
+          for (var i = 0; i < groups.length && !changed; i += 1) {
+            var a = groups[i];
+            if (!(a.count > 1 || isVisibleSingle(a))) continue;
+            var ax = a.sumX / a.count;
+            var ay = a.sumY / a.count;
+            for (var j = i + 1; j < groups.length; j += 1) {
+              var b = groups[j];
+              if (!(b.count > 1 || isVisibleSingle(b))) continue;
+              var bx = b.sumX / b.count;
+              var by = b.sumY / b.count;
+              var dist = Math.hypot(ax - bx, ay - by);
+              if (dist < mergeRadius(a) + mergeRadius(b) + 2) {
+                mergePair(a, b, j);
+                changed = true;
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      function keepClustersAwayFromOrigin() {
+        groups.forEach(function (group) {
+          if (group.count < 2) return;
+          var r = clusterBubbleSize(group.count) / 2;
+          var cx = group.sumX / group.count;
+          var cy = group.sumY / group.count;
+          var steps = 0;
+          while (steps < 160) {
+            var rect = { left: cx - r, right: cx + r, top: cy - r, bottom: cy + r };
+            var hit = null;
+            for (var f = 0; f < forbiddenRects.length; f += 1) {
+              if (rectsIntersect(rect, forbiddenRects[f], 3)) { hit = forbiddenRects[f]; break; }
+            }
+            if (!hit) break;
+            var fx = (hit.left + hit.right) / 2;
+            var fy = (hit.top + hit.bottom) / 2;
+            var dx = cx - fx;
+            var dy = cy - fy;
+            var dist = Math.hypot(dx, dy);
+            if (dist < 0.5) {
+              var dominant = group.members.slice().sort(function (a, b) {
+                return cityPriority(a.entry.city) - cityPriority(b.entry.city);
+              })[0].entry.city;
+              var dp = map.latLngToContainerPoint([dominant.lat, dominant.lng]);
+              dx = dp.x - fx;
+              dy = dp.y - fy;
+              dist = Math.hypot(dx, dy);
+              if (dist < 0.5) { dx = 0; dy = -1; dist = 1; }
+            }
+            cx += (dx / dist) * 1.5;
+            cy += (dy / dist) * 1.5;
+            steps += 1;
+          }
+          // Не даём кластеру выйти за пределы карты
+          cx = Math.max(r + 4, Math.min(width - r - 4, cx));
+          cy = Math.max(r + 4, Math.min(height - r - 4, cy));
+          group.sumX = cx * group.count;
+          group.sumY = cy * group.count;
+        });
+      }
+
+      function hasAnyOverlap() {
+        var clusterRects = groups.filter(function (g) { return g.count > 1; }).map(groupBubbleRect);
+        var singles = groups.filter(isVisibleSingle).map(function (g) {
+          var p = g.members[0];
+          return { left: p.x - 9, right: p.x + 9, top: p.y - 9, bottom: p.y + 9 };
+        });
+        for (var i = 0; i < clusterRects.length; i += 1) {
+          for (var j = i + 1; j < clusterRects.length; j += 1) {
+            if (rectsIntersect(clusterRects[i], clusterRects[j], 2)) return true;
+          }
+          for (var k = 0; k < singles.length; k += 1) {
+            if (rectsIntersect(clusterRects[i], singles[k], 2)) return true;
+          }
+          if (forbiddenRects.some(function (fr) { return rectsIntersect(clusterRects[i], fr, 1); })) return true;
+        }
+        return false;
+      }
+
+      for (var pass = 0; pass < 10; pass += 1) {
+        mergeOverlappingGroups();
+        keepClustersAwayFromOrigin();
+        mergeOverlappingGroups();
+        if (!hasAnyOverlap()) break;
+      }
+      mergeOverlappingGroups();
+
+      groups.forEach(function (group) {
+        if (group.members.length === 1) {
+          var entry = group.members[0].entry;
+          var pt = group.members[0];
+          var nearOrigin = Math.hypot(pt.x - originPoint.x, pt.y - originPoint.y) < 34;
+          var visible = !nearOrigin && isVisibleSingle(group);
+          setMarkerClusterHidden(entry, !visible);
+        } else {
+          group.members.forEach(function (member) {
+            setMarkerClusterHidden(member.entry, true);
+          });
+          createClusterMarker(group);
+        }
+      });
+    }
 
     // ---------- Состояния дуг ----------
 
@@ -953,9 +1374,12 @@
     }
 
     function cityPriority(city) {
-      if (city === activeCity) return -3;
-      if (city.origin) return -2;
-      if (city.major) return -1 + cities.indexOf(city) / 1000;
+      if (city === activeCity) return -100;
+      if (city.origin) return -90;
+      if (city.custom) return -80;
+      var rank = CITY_SIGNIFICANCE[city.name];
+      if (rank != null) return -70 + rank / 1000;
+      if (city.major) return -40 + cities.indexOf(city) / 1000;
       return 100 + cities.indexOf(city);
     }
 
@@ -963,9 +1387,11 @@
       var zoom = map.getZoom();
       var size = map.getSize();
       var bounds = map.getBounds();
+      var compact = isCompactLayout();
       var tilesActive = areTilesActive();
       var placedLabels = [];
       var markerDots = [];
+      var visibleMarkerBlocks = [];
 
       // Кнопки масштаба не должны перекрывать подписи
       var controlBlock = null;
@@ -983,20 +1409,163 @@
         }
       }
 
-      // 1. Городские подписи (приоритет: выбранный, Белгород, крупные, остальные при приближении)
-      var candidates = markers.map(function (item) { return item.city; }).sort(function (a, b) {
-        return cityPriority(a) - cityPriority(b);
+      activeClusters.forEach(function (cluster) {
+        if (cluster.element) cluster.element.classList.remove('is-label-visible', 'is-label-left', 'is-label-right', 'is-label-below', 'is-label-side-right', 'is-label-side-left');
       });
 
-      // Сначала фиксируем габариты всех маркеров (нужны, чтобы геоподписи их не перекрывали)
-      markers.forEach(function (item) {
-        var latlng = item.marker.getLatLng();
+      var visibleCityCandidates = markers.filter(function (item) {
+        var city = item.city;
+        if (!city) return false;
+        var el = city._marker && city._marker.getElement();
+        if (!el) return false;
+        if (el.classList.contains('is-cluster-hidden')) return false;
+        return true;
+      }).map(function (item) { return item.city; });
+
+      // Габариты видимых маркеров и кластеров — для коллизий подписей и геоподписей
+      visibleCityCandidates.forEach(function (city) {
+        var latlng = city._marker.getLatLng();
         if (!bounds.contains(latlng)) return;
         var pt = map.latLngToContainerPoint(latlng);
+        var half = city.origin ? 17 : 9;
         markerDots.push({ left: pt.x - 8, right: pt.x + 8, top: pt.y - 8, bottom: pt.y + 8 });
+        if (compact) visibleMarkerBlocks.push({ left: pt.x - half, right: pt.x + half, top: pt.y - half, bottom: pt.y + half, owner: city });
+      });
+      activeClusters.forEach(function (cluster) {
+        var pt = map.latLngToContainerPoint(cluster.latlng);
+        var bubbleHalf = clusterBubbleSize(cluster.members.length) / 2;
+        markerDots.push({ left: pt.x - bubbleHalf - 1, right: pt.x + bubbleHalf + 1, top: pt.y - bubbleHalf - 1, bottom: pt.y + bubbleHalf + 1 });
+        if (compact) visibleMarkerBlocks.push({ left: pt.x - bubbleHalf - 3, right: pt.x + bubbleHalf + 3, top: pt.y - bubbleHalf - 3, bottom: pt.y + bubbleHalf + 3, owner: cluster });
       });
 
-      candidates.forEach(function (city) {
+      function collidesWithVisibleMarker(rect, owner, pad) {
+        if (!compact) return false;
+        for (var i = 0; i < visibleMarkerBlocks.length; i += 1) {
+          var block = visibleMarkerBlocks[i];
+          if (block.owner === owner) continue;
+          if (rectsOverlap(rect, block, pad)) return true;
+        }
+        return false;
+      }
+
+      // Кандидаты на подпись: видимые города и кластеры (у кластера — главный город + количество)
+      var labelCandidates = visibleCityCandidates.map(function (city) {
+        return { kind: 'city', city: city, priority: cityPriority(city) };
+      });
+      if (compact && !tilesActive) {
+        activeClusters.forEach(function (cluster) {
+          if (!cluster.labelText || !cluster.element) return;
+          labelCandidates.push({ kind: 'cluster', cluster: cluster, priority: cluster.priority });
+        });
+      }
+      labelCandidates.sort(function (a, b) { return a.priority - b.priority; });
+
+      labelCandidates.forEach(function (candidate) {
+        if (candidate.kind === 'cluster') {
+          var cluster = candidate.cluster;
+          var clusterEl = cluster.element;
+          if (!clusterEl) return;
+          var clusterLabel = clusterEl.querySelector('.route-cluster__label');
+          if (!clusterLabel) return;
+          var clusterLatLng = cluster.latlng;
+          var clusterInBounds = bounds.contains(clusterLatLng);
+          var clusterPt = map.latLngToContainerPoint(clusterLatLng);
+          var clusterWidth = clusterLabel.offsetWidth || labelWidthFor(cluster.labelText);
+          var clusterHeight = clusterLabel.offsetHeight || 25;
+          var clusterHalf = 22;
+
+          function buildClusterRect(below, extra, forceAlign) {
+            var gap = 4 + extra;
+            var top = below ? clusterPt.y + clusterHalf + gap : clusterPt.y - clusterHalf - gap - clusterHeight;
+            var rect = { left: clusterPt.x - clusterWidth / 2, right: clusterPt.x + clusterWidth / 2, top: top, bottom: top + clusterHeight };
+            var align = forceAlign || '';
+            if (align === 'left') {
+              rect.left = clusterPt.x - clusterHalf;
+              rect.right = rect.left + clusterWidth;
+            } else if (align === 'right') {
+              rect.right = clusterPt.x + clusterHalf;
+              rect.left = rect.right - clusterWidth;
+            } else if (clusterInBounds && rect.left < 4) {
+              rect.left = clusterPt.x - clusterHalf;
+              rect.right = rect.left + clusterWidth;
+              align = 'left';
+            } else if (clusterInBounds && rect.right > size.x - 4) {
+              rect.right = clusterPt.x + clusterHalf;
+              rect.left = rect.right - clusterWidth;
+              align = 'right';
+            }
+            return { rect: rect, align: align };
+          }
+
+          function clusterRectFits(rect, markerPad) {
+            var fits = clusterInBounds && rect.left >= -2 && rect.right <= size.x + 2 && rect.top >= -4 && rect.bottom <= size.y + 4;
+            if (!fits) return false;
+            if (controlBlock && rectsOverlap(rect, controlBlock, 0)) return false;
+            if (placedLabels.some(function (r) { return rectsOverlap(rect, r, 4); })) return false;
+            if (collidesWithVisibleMarker(rect, cluster, markerPad)) return false;
+            return true;
+          }
+
+          function buildClusterSideRect(side) {
+            var rect;
+            // Геометрия совпадает с CSS: подпись стоит сбоку от бейджа кластера с зазором 3 px
+            if (side === 'right') {
+              rect = { left: clusterPt.x + clusterHalf + 2, right: clusterPt.x + clusterHalf + 2 + clusterWidth, top: clusterPt.y - clusterHeight / 2, bottom: clusterPt.y + clusterHeight / 2 };
+            } else {
+              rect = { right: clusterPt.x - clusterHalf - 2, left: clusterPt.x - clusterHalf - 2 - clusterWidth, top: clusterPt.y - clusterHeight / 2, bottom: clusterPt.y + clusterHeight / 2 };
+            }
+            return rect;
+          }
+
+          var showClusterLabel = false;
+          var clusterBelow = false;
+          var clusterAlign = '';
+          var clusterSide = '';
+          var clusterRect = null;
+          if (!tilesActive && clusterInBounds) {
+            var placements = [
+              { below: false, align: '' },
+              { below: true, align: '' },
+              { below: false, align: 'left' },
+              { below: false, align: 'right' },
+              { below: true, align: 'left' },
+              { below: true, align: 'right' }
+            ];
+            for (var pl = 0; pl < placements.length; pl += 1) {
+              var option = placements[pl];
+              var candidate = buildClusterRect(option.below, 0, option.align);
+              if (clusterRectFits(candidate.rect, 3)) {
+                showClusterLabel = true;
+                clusterBelow = option.below;
+                clusterRect = candidate.rect;
+                clusterAlign = candidate.align;
+                break;
+              }
+            }
+            if (!showClusterLabel) {
+              var sides = ['right', 'left'];
+              for (var s = 0; s < sides.length; s += 1) {
+                var sideRect = buildClusterSideRect(sides[s]);
+                if (clusterRectFits(sideRect, 1)) {
+                  showClusterLabel = true;
+                  clusterSide = sides[s];
+                  clusterRect = sideRect;
+                  break;
+                }
+              }
+            }
+          }
+          if (showClusterLabel) placedLabels.push(clusterRect);
+          clusterEl.classList.toggle('is-label-visible', showClusterLabel);
+          clusterEl.classList.toggle('is-label-left', showClusterLabel && clusterAlign === 'left');
+          clusterEl.classList.toggle('is-label-right', showClusterLabel && clusterAlign === 'right');
+          clusterEl.classList.toggle('is-label-below', showClusterLabel && clusterBelow);
+          clusterEl.classList.toggle('is-label-side-right', showClusterLabel && clusterSide === 'right');
+          clusterEl.classList.toggle('is-label-side-left', showClusterLabel && clusterSide === 'left');
+          return;
+        }
+
+        var city = candidate.city;
         var el = city._marker.getElement();
         if (!el) return;
         var label = el.querySelector('.route-marker__label');
@@ -1007,16 +1576,25 @@
         var pt = map.latLngToContainerPoint(latlng);
         var width = label.offsetWidth || labelWidthFor(city.name);
         var iconHalf = city.origin ? 19 : 14;
-        var rect = {
-          left: pt.x - width / 2,
-          right: pt.x + width / 2,
-          top: pt.y - 36,
-          bottom: pt.y - 12
-        };
         var isActive = city === activeCity;
+        var labelBelow = compact && Boolean(city.origin) && !isActive;
+        var labelHeight = label.offsetHeight || 23;
+        var rect;
+        if (labelBelow) {
+          rect = {
+            left: pt.x - width / 2,
+            right: pt.x + width / 2,
+            top: pt.y + iconHalf + 2,
+            bottom: pt.y + iconHalf + 2 + labelHeight
+          };
+          if (inBounds && rect.bottom > size.y - 2) {
+            labelBelow = false;
+            rect = { left: pt.x - width / 2, right: pt.x + width / 2, top: pt.y - 36, bottom: pt.y - 12 };
+          }
+        } else {
+          rect = { left: pt.x - width / 2, right: pt.x + width / 2, top: pt.y - 36, bottom: pt.y - 12 };
+        }
         var align = '';
-
-        // У краёв карты подпись прижимается к маркеру, чтобы не обрезаться
         if (inBounds && rect.left < 4) {
           rect.left = pt.x - iconHalf;
           rect.right = rect.left + width;
@@ -1029,6 +1607,8 @@
 
         var fits = inBounds && rect.left >= -2 && rect.right <= size.x + 2 && rect.top >= -4 && rect.bottom <= size.y + 4;
         var underControl = Boolean(controlBlock && rectsOverlap(rect, controlBlock, 0));
+        var collides = placedLabels.some(function (r) { return rectsOverlap(rect, r, compact ? 5 : 6); });
+        var overlapsMarker = collidesWithVisibleMarker(rect, city, 3);
         var show = false;
 
         if (isActive) {
@@ -1036,9 +1616,17 @@
         } else if (!fits || underControl) {
           show = false;
         } else if (tilesActive) {
-          // На детальной карте OSM названия административных центров уже есть на тайлах;
-          // оставляем только акцентную подпись Белгорода, чтобы не дублировать подписи.
-          show = Boolean(city.origin) && !placedLabels.some(function (r) { return rectsOverlap(rect, r, 5); });
+          // На детальной карте OSM названия уже есть на тайлах; оставляем только Белгород
+          show = Boolean(city.origin);
+        } else if (compact) {
+          if (city.origin) {
+            // Белгород — главная точка отправления: подпись показываем всегда
+            show = true;
+          } else if (isPrimaryCity(city)) {
+            show = zoom >= 1.25 && !collides && !overlapsMarker;
+          } else if (zoom >= 3) {
+            show = !collides && !overlapsMarker;
+          }
         } else if (city.origin) {
           show = !placedLabels.some(function (r) { return rectsOverlap(rect, r, 5); });
         } else if (city.major) {
@@ -1051,11 +1639,11 @@
         el.classList.toggle('is-label-visible', show);
         el.classList.toggle('is-label-left', show && align === 'left');
         el.classList.toggle('is-label-right', show && align === 'right');
+        el.classList.toggle('is-label-below', show && labelBelow);
       });
 
       // 2. Русские географические подписи (страны, моря, регионы, озёра)
       if (tilesActive) {
-        // На тайлах OSM уже есть географические названия — скрываем дублирующие подписи.
         geoLabels.forEach(function (item) {
           var geoEl = item.marker.getElement();
           if (geoEl) geoEl.classList.remove('is-visible');
@@ -1076,7 +1664,7 @@
           var latlng = item.marker.getLatLng();
           if (bounds.contains(latlng)) {
             var pt = map.latLngToContainerPoint(latlng);
-            var w = labelEl.offsetWidth || (item.label.name.length * 6.5 + 8);
+            var w = labelEl.offsetWidth || (item.label.name.length * 7.2 + 10);
             var h = labelEl.offsetHeight || 16;
             var rect = { left: pt.x - w / 2, right: pt.x + w / 2, top: pt.y - h / 2, bottom: pt.y + h / 2 };
             var fits = rect.left >= 2 && rect.right <= size.x - 2 && rect.top >= 2 && rect.bottom <= size.y - 2;
@@ -1201,6 +1789,7 @@
       activeCity = null;
       activeTrigger = null;
       hoverCity = null;
+      updateMarkerClusters();
       setRouteInfo('hidden', '', null, false);
       markers.forEach(function (item) {
         var el = item.marker.getElement();
@@ -1224,7 +1813,7 @@
       var narrow = mapEl.clientWidth < 768;
       if (narrow) {
         // Сверху справа находятся кнопки масштаба — оставляем место для конечной точки и подписи
-        return { paddingTopLeft: [26, 104], paddingBottomRight: [34, 30] };
+        return { paddingTopLeft: [22, 94], paddingBottomRight: [28, 24] };
       }
       // Слева внизу открыта панель города, справа сверху — кнопки масштаба
       return { paddingTopLeft: [50, 40], paddingBottomRight: [76, 300] };
@@ -1433,6 +2022,7 @@
       hoverCity = null;
       activeTrigger = city._marker.getElement();
       var isOrigin = Boolean(city.origin);
+      updateMarkerClusters();
 
       markers.forEach(function (item) {
         var el = item.marker.getElement();
@@ -1471,7 +2061,12 @@
     // ---------- Поиск населённых пунктов ----------
 
     function updateSearchClear() {
-      if (searchClear) searchClear.hidden = !searchInput || !normalizeSearchQuery(searchInput.value);
+      var hasValue = Boolean(searchInput && normalizeSearchQuery(searchInput.value));
+      if (searchClear) searchClear.hidden = !hasValue;
+      if (searchInput && searchInput.closest) {
+        var field = searchInput.closest('.route-search__field');
+        if (field) field.classList.toggle('has-value', hasValue);
+      }
     }
 
     function setSearchLoading(isLoading) {
@@ -1879,15 +2474,20 @@
     map.on('zoomend', function () {
       syncTileState();
       refreshArcStyles();
+      updateMarkerClusters();
       updateLabels();
     });
-    map.on('moveend', updateLabels);
+    map.on('moveend', function () {
+      updateMarkerClusters();
+      updateLabels();
+    });
 
     var resizeTimer = null;
     window.addEventListener('resize', function () {
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(function () {
         map.invalidateSize();
+        updateMarkerClusters();
         updateLabels();
       }, 140);
     });
@@ -1895,16 +2495,29 @@
     // Начальный вид: вся Россия
     fitRussia(false);
 
+    function markRegionPaths() {
+      var paths = root.querySelectorAll('.leaflet-base-pane path');
+      Array.prototype.forEach.call(paths, function (pathEl) {
+        if (pathEl.getAttribute('fill') === 'none' && !pathEl.classList.contains('country-boundary')) {
+          pathEl.classList.add('region-boundary');
+        }
+      });
+    }
+
     window.requestAnimationFrame(function () {
       map.invalidateSize();
       syncTileState();
+      refreshArcStyles();
+      updateMarkerClusters();
       updateLabels();
+      markRegionPaths();
       if (loadingEl) loadingEl.classList.add('is-hidden');
     });
 
     window.addEventListener('load', function () {
       map.invalidateSize();
       syncTileState();
+      updateMarkerClusters();
       updateLabels();
       if (loadingEl) loadingEl.classList.add('is-hidden');
     });
