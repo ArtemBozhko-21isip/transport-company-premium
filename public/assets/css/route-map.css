@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Интерактивная карта направлений (страница «Контакты»)
-   Leaflet + OpenStreetMap, тёмное золотое оформление.
-   Стили изолированы префиксом .route-map / .route-geo и подключаются только на contacts.html.
+   Интерактивная карта направлений из Белгорода (главная страница, #directions)
+   Leaflet + Natural Earth + OpenStreetMap, тёмное золотое оформление.
+   Стили изолированы префиксом .route-map / .route-geo.
    ========================================================================== */
 
 .route-geo {
@@ -51,11 +51,13 @@
 /* ---------- Верхняя панель карты ---------- */
 
 .route-map__toolbar {
+  position: relative;
+  z-index: 30;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px 24px;
+  gap: 14px 20px;
   padding: 16px clamp(16px, 2vw, 24px);
   border-bottom: 1px solid rgba(212, 175, 55, 0.14);
   background: rgba(11, 13, 16, 0.56);
@@ -63,6 +65,7 @@
 
 .route-map__stats {
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 26px;
@@ -93,8 +96,10 @@
 
 .route-map__actions {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   gap: 8px;
+  margin-left: auto;
 }
 
 .route-map__btn {
@@ -105,17 +110,20 @@
   white-space: nowrap;
 }
 
+/* Короткая информационная строка: без дублирования цифр статистики */
 .route-map__explain {
+  position: relative;
+  z-index: 2;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
+  gap: 9px;
   margin: 0;
-  padding: 12px clamp(16px, 2vw, 24px);
+  padding: 10px clamp(16px, 2vw, 24px);
   border-bottom: 1px solid rgba(212, 175, 55, 0.12);
   background: rgba(11, 13, 16, 0.36);
   color: #A9AFBD;
   font-size: 12.5px;
-  line-height: 1.6;
+  line-height: 1.55;
 }
 
 .route-map__explain .icon {
@@ -128,12 +136,54 @@
 
 /* ---------- Поиск городов и населённых пунктов ---------- */
 
+/* Поиск встроен в верхнюю панель карты: на широком десктопе — в одной строке
+   со статистикой и кнопками, на планшетах/смартфонах переносится на свою строку. */
 .route-map__search {
   position: relative;
-  z-index: 6;
-  padding: 14px clamp(16px, 2vw, 24px);
-  border-bottom: 1px solid rgba(212, 175, 55, 0.12);
-  background: rgba(11, 13, 16, 0.4);
+  z-index: 40;
+  flex: 1 1 320px;
+  min-width: 220px;
+  max-width: 560px;
+  padding: 0;
+}
+
+@media (min-width: 1240px) {
+  .route-map__toolbar {
+    flex-wrap: nowrap;
+    gap: 14px 18px;
+  }
+
+  .route-map__search {
+    flex: 1 1 300px;
+    min-width: 280px;
+  }
+}
+
+/* На ноутбуках 1240–1365 px слегка уплотняем статистику и кнопки,
+   чтобы строка поиска оставалась широкой и помещалась в одну строку с ними */
+@media (min-width: 1240px) and (max-width: 1365px) {
+  .route-map__toolbar {
+    gap: 12px 14px;
+  }
+
+  .route-map__stats {
+    gap: 10px 16px;
+  }
+
+  .route-map__stat {
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+  }
+
+  .route-map__stat strong {
+    font-size: 1.4rem;
+  }
+
+  .route-map__btn {
+    padding: 11px 11px;
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+  }
 }
 
 .route-search {
@@ -269,11 +319,22 @@
   white-space: nowrap;
 }
 
+/* Статус поиска показывается поверх карты под строкой поиска и не меняет высоту панели */
 .route-search__status {
-  margin: 9px 2px 0;
-  color: #A9AFBD;
-  font-size: 12.5px;
-  line-height: 1.5;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  z-index: 61;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid rgba(212, 175, 55, 0.26);
+  border-radius: 10px;
+  background: rgba(14, 18, 24, 0.97);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
+  color: #C9CED8;
+  font-size: 11.5px;
+  line-height: 1.45;
 }
 
 .route-search__status[hidden] {
@@ -281,18 +342,46 @@
 }
 
 .route-search__status.is-error {
+  border-color: rgba(217, 108, 100, 0.4);
   color: #F1B5AE;
 }
 
+/* Когда открыт список результатов, тот же текст доступен screen reader, но не виден визуально */
+.route-search__status.is-results {
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+/* Выпадающий список результатов поверх карты — не сдвигает карту и не увеличивает верхнюю панель */
 .route-search__results {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  z-index: 60;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  max-height: 300px;
-  margin-top: 12px;
-  padding-right: 2px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  max-height: min(360px, 58vh);
+  margin-top: 0;
+  padding: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.32);
+  border-radius: 14px;
+  background: linear-gradient(160deg, #161A21 0%, #0D1015 100%);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.64), 0 0 0 1px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
 
 .route-search__results[hidden] {
@@ -302,13 +391,13 @@
 .route-search__option {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   width: 100%;
-  min-height: 62px;
-  padding: 12px 14px;
-  border: 1px solid rgba(212, 175, 55, 0.2);
-  border-radius: 12px;
-  background: rgba(13, 17, 22, 0.86);
+  min-height: 54px;
+  padding: 9px 12px;
+  border: 1px solid rgba(212, 175, 55, 0.16);
+  border-radius: 10px;
+  background: rgba(20, 25, 32, 0.86);
   color: var(--text);
   text-align: left;
   transition:
@@ -385,8 +474,15 @@
 }
 
 @media (max-width: 767px) {
+  .route-map__toolbar {
+    padding: 14px 16px;
+  }
+
   .route-map__search {
-    padding: 12px 16px;
+    flex: none;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
   }
 
   .route-search {
@@ -404,7 +500,8 @@
 
   .route-search__results {
     grid-template-columns: 1fr;
-    max-height: 286px;
+    max-height: min(320px, 52vh);
+    padding: 8px;
   }
 
   .route-search__option {
@@ -917,6 +1014,23 @@
   }
 }
 
+/* Подпись сбоку от маркера — запасной вариант для Белгорода и выбранного города,
+   когда сверху и снизу подпись перекрывает соседняя точка */
+.route-marker-wrap.is-label-side-right .route-marker__label {
+  top: 50%;
+  bottom: auto;
+  left: calc(100% + 2px);
+  transform: translate(0, -50%);
+}
+
+.route-marker-wrap.is-label-side-left .route-marker__label {
+  top: 50%;
+  right: calc(100% + 2px);
+  bottom: auto;
+  left: auto;
+  transform: translate(0, -50%);
+}
+
 /* Подпись Белгорода на компактных экранах — под маркером, чтобы не спорить с кластером */
 .route-marker-wrap.is-label-below .route-marker__label {
   top: calc(100% + 2px);
@@ -1120,74 +1234,6 @@
   transition: opacity 0.25s var(--ease), stroke-width 0.25s var(--ease);
 }
 
-/* ---------- Реальный автомобильный маршрут (OSRM) ---------- */
-
-.route-map .route-path-casing,
-.route-map .route-path-glow,
-.route-map .route-path {
-  pointer-events: none;
-  animation: routePathIn 0.5s var(--ease) both;
-}
-
-.route-map .route-path-casing {
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
-}
-
-.route-map .route-path-glow {
-  filter: blur(4px);
-}
-
-.route-map .route-path {
-  filter: drop-shadow(0 0 3px rgba(255, 216, 107, 0.9)) drop-shadow(0 0 10px rgba(229, 193, 88, 0.45));
-}
-
-@keyframes routePathIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* Обозначение начала и конца выбранного автомобильного маршрута */
-.route-marker-wrap.is-route-start::after,
-.route-marker-wrap.is-route-end::after {
-  content: "Старт";
-  position: absolute;
-  top: calc(50% + 14px);
-  left: 50%;
-  z-index: 7;
-  padding: 4px 9px;
-  border: 1px solid rgba(229, 193, 88, 0.78);
-  border-radius: 5px;
-  background: rgba(8, 10, 13, 0.96);
-  color: #FFE08A;
-  font-family: var(--font-body);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  pointer-events: none;
-  transform: translateX(-50%);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55);
-}
-
-.route-marker-wrap.is-route-end::after {
-  content: "Финиш";
-}
-
-.route-marker-wrap.is-route-start .route-marker__dot,
-.route-marker-wrap.is-route-end .route-marker__dot {
-  width: 12px;
-  height: 12px;
-  background: #FFD86B;
-  border-color: #FFF2C4;
-  box-shadow: 0 0 0 5px rgba(212, 175, 55, 0.28), 0 0 28px rgba(255, 216, 107, 0.95);
-}
-
 /* ---------- Информационная панель города ---------- */
 
 .route-panel {
@@ -1199,12 +1245,11 @@
   padding: 24px 24px 22px;
   border: 1px solid rgba(212, 175, 55, 0.42);
   border-radius: 18px;
+  /* Плотный тёмный фон карточки: подписи и маркеры карты не просвечивают сквозь панель */
   background:
     radial-gradient(circle at 100% 0%, rgba(212, 175, 55, 0.14), transparent 46%),
-    linear-gradient(160deg, rgba(23, 27, 34, 0.96) 0%, rgba(11, 14, 18, 0.97) 100%);
+    linear-gradient(160deg, #191D25 0%, #0D1015 100%);
   box-shadow: 0 26px 64px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
   animation: routePanelIn 0.32s var(--ease);
 }
 
@@ -1281,138 +1326,6 @@
   color: #D4D7DE;
   font-size: 14.5px;
   line-height: 1.65;
-}
-
-.route-panel__route {
-  margin: -4px 0 16px;
-  padding: 11px 13px;
-  border: 1px solid rgba(212, 175, 55, 0.18);
-  border-radius: 10px;
-  background: rgba(8, 10, 13, 0.5);
-}
-
-.route-panel__route[hidden] {
-  display: none;
-}
-
-.route-panel__status {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  margin: 0;
-  color: #D4D7DE;
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.route-panel__status::before {
-  content: "";
-  flex: none;
-  width: 7px;
-  height: 7px;
-  margin-top: 5px;
-  border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.18);
-}
-
-.route-panel__route.is-loading .route-panel__status::before {
-  width: 11px;
-  height: 11px;
-  margin-top: 2px;
-  border: 2px solid rgba(212, 175, 55, 0.24);
-  border-top-color: var(--gold);
-  background: transparent;
-  box-shadow: none;
-  animation: spin 0.8s linear infinite;
-}
-
-.route-panel__route.is-success {
-  border-color: rgba(212, 175, 55, 0.3);
-}
-
-.route-panel__route.is-success .route-panel__status {
-  color: #F0DFA8;
-}
-
-.route-panel__route.is-error {
-  border-color: rgba(217, 108, 100, 0.36);
-  background: rgba(217, 108, 100, 0.07);
-}
-
-.route-panel__route.is-error .route-panel__status {
-  color: #F1B5AE;
-}
-
-.route-panel__route.is-error .route-panel__status::before {
-  background: #D96C64;
-  box-shadow: 0 0 0 3px rgba(217, 108, 100, 0.16);
-}
-
-.route-panel__meta {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 9px 0 0 16px;
-  color: var(--text);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.route-panel__meta[hidden] {
-  display: none;
-}
-
-.route-panel__metric {
-  margin: 0;
-  color: #F0EADB;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.route-panel__metric[hidden] {
-  display: none;
-}
-
-.route-panel__metric strong {
-  color: #FFE08A;
-  font-size: 13.5px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.route-panel__approx {
-  margin: 3px 0 0;
-  color: #A0A5B1;
-  font-size: 11.5px;
-  line-height: 1.55;
-}
-
-.route-panel__retry {
-  margin: 9px 0 0 16px;
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: var(--gold-hover);
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.5;
-  letter-spacing: 0.08em;
-  text-align: left;
-  text-decoration: underline;
-  text-decoration-color: rgba(212, 175, 55, 0.45);
-  text-underline-offset: 3px;
-  text-transform: uppercase;
-  transition: color 0.25s var(--ease);
-}
-
-.route-panel__retry:hover {
-  color: var(--gold-hover);
-}
-
-.route-panel__retry[hidden] {
-  display: none;
 }
 
 .route-panel__actions {
@@ -1567,14 +1480,6 @@
   background: linear-gradient(90deg, rgba(212, 175, 55, 0.25), var(--gold));
 }
 
-.route-map__legend-route {
-  width: 28px;
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--gold), #FFD86B);
-  box-shadow: 0 0 8px rgba(229, 193, 88, 0.7);
-}
-
 .route-map__layer-note {
   flex: 1 0 100%;
   order: 3;
@@ -1719,13 +1624,6 @@
     font-size: 13px;
   }
 
-  .route-marker-wrap.is-route-start::after,
-  .route-marker-wrap.is-route-end::after {
-    font-size: 10.5px;
-    padding: 5px 10px;
-    top: calc(50% + 15px);
-  }
-
   /* На смартфонах подсказка открывается под картой, чтобы не перекрывать её */
   .route-panel {
     position: relative;
@@ -1747,15 +1645,6 @@
     font-size: 14.5px;
     line-height: 1.6;
     margin-bottom: 14px;
-  }
-
-  .route-panel__status,
-  .route-panel__metric {
-    font-size: 13.5px;
-  }
-
-  .route-panel__approx {
-    font-size: 12px;
   }
 
   .route-panel__actions .btn {
@@ -1830,12 +1719,6 @@
   .route-map .leaflet-osm-pane,
   .route-map .leaflet-label-pane {
     transition: none;
-  }
-
-  .route-map .route-path-casing,
-  .route-map .route-path-glow,
-  .route-map .route-path {
-    animation: none;
   }
 
   .route-search__spinner {

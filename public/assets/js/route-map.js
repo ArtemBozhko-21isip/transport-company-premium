@@ -2,13 +2,16 @@
  * Интерактивная карта направлений из Белгорода по России (Leaflet).
  *
  * Возможности:
- *  — векторная тёмная подложка Natural Earth с русскими подписями (без внешних тайлов и ключей);
- *  — дуги общего обзора направлений и подписи городов без наложений;
- *  — при выборе города строится реальный автомобильный маршрут через OSRM
- *    (public FOSSGIS instance routing.openstreetmap.de, без API-ключа);
+ *  — векторная тёмная подложка Natural Earth с русскими подписями и контурами регионов;
+ *  — детальные тайлы OpenStreetMap при приближении (автоматические подписи городов и райцентров);
+ *  — декоративные золотые дуги возможных направлений из Белгорода (не автомобильные маршруты)
+ *    и подписи городов без наложений;
+ *  — постепенное раскрытие маркеров и подписей при приближении, кластеры на компактных экранах;
  *  — поиск любого города или населённого пункта России через Nominatim
  *    (nominatim.openstreetmap.org, без API-ключа) с дебаунсом, кэшем и ограничением частоты;
- *  — панель города, «Уточнить поездку», WhatsApp, возврат к обзору.
+ *  — панель города, «Уточнить поездку», WhatsApp, возврат к Белгороду и ко всей России.
+ *
+ * Автомобильная маршрутизация, расстояние и время в пути не используются.
  *
  * Данные: public/assets/data/routes.json, public/assets/data/basemap.json.
  * Стили: public/assets/css/route-map.css.
@@ -16,19 +19,9 @@
 (function () {
   'use strict';
 
-  // ?v=2 сбрасывает старые версии данных из кеша браузеров после обновления сайта
-  var ROUTES_URL = 'assets/data/routes.json?v=2';
+  // ?v=3 сбрасывает старые версии файлов из кеша браузеров после обновления сайта
+  var ROUTES_URL = 'assets/data/routes.json?v=3';
   var BASEMAP_URL = 'assets/data/basemap.json?v=2';
-
-  // Публичный демо-сервер OSRM (FOSSGIS). Для высоконагруженного проекта лучше
-  // поднять собственный OSRM/GraphHopper/Valhalla и заменить этот адрес.
-  var ROUTING_URL = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/';
-  var ROUTING_TIMEOUT_MS = 20000;
-
-  // Граница России (Natural Earth 1:50m, public domain) для проверки геометрии маршрута.
-  // Файл загружается один раз при инициализации карты и кэшируется браузером.
-  var RUSSIA_BORDER_URL = 'assets/data/russia-border.json?v=1';
-  var ROUTE_BORDER_TOLERANCE_KM = 15;
 
   // Детальная карта OpenStreetMap для приближенных масштабов: тайлы автоматически
   // показывают города, районные центры и другие населённые пункты с подписями.
@@ -80,23 +73,45 @@
     maxCacheEntries: 60
   };
 
-  var ALL_LABELS_MIN_ZOOM = 4.0;
-  var MAJOR_LABELS_MIN_ZOOM = 2.2;
+  // Пороги раскрытия подписей (векторная подложка, без тайлов OSM)
+  var MAJOR_LABELS_MIN_ZOOM = 1.25;
+  var PRIMARY_LABELS_MIN_ZOOM = 3.8;
+  var ALL_LABELS_MIN_ZOOM = 4.5;
 
+  // Пороги постепенного раскрытия маркеров на десктопе:
+  // дальний обзор — только ключевые города, при приближении добавляются остальные.
+  var DESKTOP_SECOND_TIER_ZOOM = 4.0;
+  var DESKTOP_THIRD_TIER_ZOOM = 4.5;
+  var DESKTOP_ALL_MARKERS_ZOOM = 5.0;
+
+  // Дуги — исключительно декоративная визуализация возможных направлений.
+  // Тонкие, полупрозрачные, без изображения автомобильных дорог; на тайлах OSM ещё незаметнее.
   var ARC_STYLES = {
-    base: { color: '#D4AF37', weight: 0.95, opacity: 0.28 },
-    hover: { color: '#E5C158', weight: 1.6, opacity: 0.78 },
-    dim: { color: '#B8952C', weight: 0.65, opacity: 0.05 },
-    dimHover: { color: '#D4AF37', weight: 1.0, opacity: 0.24 }
+    base: { color: '#D4AF37', weight: 0.78, opacity: 0.28 },
+    hover: { color: '#E5C158', weight: 1.25, opacity: 0.82 },
+    selected: { color: '#FFD86B', weight: 1.35, opacity: 0.84 },
+    dim: { color: '#B8952C', weight: 0.55, opacity: 0.07 },
+    dimHover: { color: '#D4AF37', weight: 0.9, opacity: 0.36 }
   };
 
-  // На детальной карте OSM дуги направлений делаем ненавязчивыми, чтобы не перекрывать
-  // названия городов; при наведении на маркер дуга по-прежнему ярко подсвечивается.
+  // Приближенный масштаб (зум 2.5–5): линий на экране больше, поэтому они ещё прозрачнее.
+  var MID_ARC_STYLES = {
+    base: { color: '#D4AF37', weight: 0.7, opacity: 0.21 },
+    hover: { color: '#E5C158', weight: 1.2, opacity: 0.78 },
+    selected: { color: '#FFD86B', weight: 1.3, opacity: 0.78 },
+    dim: { color: '#B8952C', weight: 0.5, opacity: 0.05 },
+    dimHover: { color: '#D4AF37', weight: 0.85, opacity: 0.32 }
+  };
+
+  // На детальной карте OSM дуги направлений делаем самыми ненавязчивыми, чтобы не перекрывать
+  // названия городов и не выглядеть как автомобильный маршрут; при наведении или выборе
+  // города дуга лишь мягко подсвечивается.
   var TILE_ARC_STYLES = {
-    base: { color: '#D4AF37', weight: 0.85, opacity: 0.11 },
-    hover: { color: '#FFD86B', weight: 2.0, opacity: 0.92 },
-    dim: { color: '#B8952C', weight: 0.55, opacity: 0.03 },
-    dimHover: { color: '#D4AF37', weight: 1.1, opacity: 0.28 }
+    base: { color: '#D4AF37', weight: 0.55, opacity: 0.06 },
+    hover: { color: '#E5C158', weight: 1.2, opacity: 0.42 },
+    selected: { color: '#E5C158', weight: 1.2, opacity: 0.4 },
+    dim: { color: '#B8952C', weight: 0.45, opacity: 0.022 },
+    dimHover: { color: '#D4AF37', weight: 0.8, opacity: 0.22 }
   };
 
   function prefersReducedMotion() {
@@ -154,8 +169,8 @@
   }
 
   /**
-   * Точки квадратичной дуги Белгород → город (для общего обзора направлений).
-   * Дуги — только визуализация географии; реальный автомобильный маршрут строится отдельно через OSRM.
+   * Точки квадратичной дуги Белгород → город (декоративная визуализация направлений).
+   * Это не автомобильный маршрут и не дорога: плавная кривая показывает связь города с Белгородом.
    */
   function buildArcPoints(origin, city) {
     var dLng = city.lng - origin.lng;
@@ -181,82 +196,6 @@
       ]);
     }
     return points;
-  }
-
-  // ---------- Упрощение геометрии маршрута (Douglas-Peucker) ----------
-
-  function sqSegDist(p, a, b) {
-    var x = a[0], y = a[1];
-    var dx = b[0] - x, dy = b[1] - y;
-    if (dx !== 0 || dy !== 0) {
-      var t = ((p[0] - x) * dx + (p[1] - y) * dy) / (dx * dx + dy * dy);
-      if (t > 1) { x = b[0]; y = b[1]; } else if (t > 0) { x += dx * t; y += dy * t; }
-    }
-    dx = p[0] - x; dy = p[1] - y;
-    return dx * dx + dy * dy;
-  }
-
-  function simplifyLine(points, tolerance) {
-    var n = points.length;
-    if (n <= 2) return points.slice();
-    var sqTol = tolerance * tolerance;
-    var keep = new Uint8Array(n);
-    keep[0] = 1;
-    keep[n - 1] = 1;
-    var stack = [[0, n - 1]];
-
-    while (stack.length) {
-      var seg = stack.pop();
-      var a = seg[0], b = seg[1];
-      if (b <= a + 1) continue;
-      var maxSq = -1, maxIdx = -1;
-      for (var i = a + 1; i < b; i += 1) {
-        var d = sqSegDist(points[i], points[a], points[b]);
-        if (d > maxSq) { maxSq = d; maxIdx = i; }
-      }
-      if (maxSq > sqTol) {
-        keep[maxIdx] = 1;
-        stack.push([a, maxIdx], [maxIdx, b]);
-      }
-    }
-
-    var out = [];
-    for (var j = 0; j < n; j += 1) {
-      if (keep[j]) out.push(points[j]);
-    }
-    return out;
-  }
-
-  // Приблизительное расстояние: до 100 км — до целого км, дальше — до десятков км.
-  function formatApproxDistance(meters) {
-    var km = Number(meters) / 1000;
-    if (!isFinite(km) || km <= 0) return '';
-    var rounded = km < 100 ? Math.max(1, Math.round(km)) : Math.round(km / 10) * 10;
-    return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0') + '\u00A0км';
-  }
-
-  // Ориентировочное время: от 30 минут округляем до 5 минут, короче — до минуты.
-  function approximateDurationMinutes(seconds) {
-    var minutes = Number(seconds) / 60;
-    if (!isFinite(minutes) || minutes <= 0) return 0;
-    if (minutes >= 30) return Math.max(5, Math.round(minutes / 5) * 5);
-    return Math.max(1, Math.round(minutes));
-  }
-
-  function formatApproxDuration(seconds) {
-    var totalMinutes = approximateDurationMinutes(seconds);
-    if (!totalMinutes) return '';
-    var days = Math.floor(totalMinutes / 1440);
-    var hours = Math.floor((totalMinutes % 1440) / 60);
-    var minutes = totalMinutes % 60;
-
-    if (days > 0) {
-      return days + '\u00A0сут' + (hours > 0 ? '\u00A0' + hours + '\u00A0ч' : '');
-    }
-    if (hours > 0) {
-      return hours + '\u00A0ч' + (minutes > 0 ? '\u00A0' + minutes + '\u00A0мин' : '');
-    }
-    return minutes + '\u00A0мин';
   }
 
   // ---------- Поиск населённых пунктов (Nominatim) ----------
@@ -430,184 +369,9 @@
     });
   }
 
-  // ---------- Проверка географии маршрута по границе России ----------
-
-  var BORDER_CELL_DEG = 0.5;
-  var BORDER_PAD_LAT_DEG = 0.25;
-  var BORDER_PAD_LNG_DEG = 0.6;
-  var BORDER_LAT_BAND_DEG = 0.5;
-
-  function ringBBox(ring) {
-    var minX = 999;
-    var minY = 999;
-    var maxX = -999;
-    var maxY = -999;
-    for (var i = 0; i < ring.length; i += 1) {
-      var p = ring[i];
-      if (p[0] < minX) minX = p[0];
-      if (p[0] > maxX) maxX = p[0];
-      if (p[1] < minY) minY = p[1];
-      if (p[1] > maxY) maxY = p[1];
-    }
-    return [minX, minY, maxX, maxY];
-  }
-
-  // Индекс рёбер кольца по широтным полосам ускоряет проверку точки внутри полигона.
-  function buildRingIndex(ring) {
-    var bands = {};
-    for (var i = 1; i < ring.length; i += 1) {
-      var x1 = ring[i - 1][0], y1 = ring[i - 1][1];
-      var x2 = ring[i][0], y2 = ring[i][1];
-      if (y1 === y2) continue;
-      var startBand = Math.floor(Math.min(y1, y2) / BORDER_LAT_BAND_DEG);
-      var endBand = Math.floor(Math.max(y1, y2) / BORDER_LAT_BAND_DEG);
-      var edge = [x1, y1, x2, y2];
-      for (var b = startBand; b <= endBand; b += 1) {
-        (bands[b] || (bands[b] = [])).push(edge);
-      }
-    }
-    return bands;
-  }
-
-  function pointInRingXY(x, y, ring, bands) {
-    var inside = false;
-    if (bands) {
-      var edges = bands[Math.floor(y / BORDER_LAT_BAND_DEG)];
-      if (!edges) return false;
-      for (var e = 0; e < edges.length; e += 1) {
-        var ex1 = edges[e][0], ey1 = edges[e][1], ex2 = edges[e][2], ey2 = edges[e][3];
-        if (((ey1 > y) !== (ey2 > y)) && (x < (ex2 - ex1) * (y - ey1) / (ey2 - ey1) + ex1)) inside = !inside;
-      }
-      return inside;
-    }
-    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      var xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
-      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
-    }
-    return inside;
-  }
-
-  // Строит проверялку: точка внутри России + расстояние до границы для допуска
-  // у пограничных погрешностей (генерализация Natural Earth 1:50m).
-  function buildRussiaBorder(data) {
-    if (!data || !Array.isArray(data.polygons) || !data.polygons.length) return null;
-
-    var polygons = [];
-    var grid = {};
-
-    function addRingSegments(ring) {
-      for (var i = 1; i < ring.length; i += 1) {
-        var lng1 = ring[i - 1][0], lat1 = ring[i - 1][1];
-        var lng2 = ring[i][0], lat2 = ring[i][1];
-        var seg = { x1: lng1, y1: lat1, x2: lng2, y2: lat2 };
-        var ix0 = Math.floor((Math.min(lng1, lng2) - BORDER_PAD_LNG_DEG) / BORDER_CELL_DEG);
-        var ix1 = Math.floor((Math.max(lng1, lng2) + BORDER_PAD_LNG_DEG) / BORDER_CELL_DEG);
-        var iy0 = Math.floor((Math.min(lat1, lat2) - BORDER_PAD_LAT_DEG) / BORDER_CELL_DEG);
-        var iy1 = Math.floor((Math.max(lat1, lat2) + BORDER_PAD_LAT_DEG) / BORDER_CELL_DEG);
-        for (var ix = ix0; ix <= ix1; ix += 1) {
-          for (var iy = iy0; iy <= iy1; iy += 1) {
-            var key = ix + ':' + iy;
-            (grid[key] || (grid[key] = [])).push(seg);
-          }
-        }
-      }
-    }
-
-    for (var p = 0; p < data.polygons.length; p += 1) {
-      var poly = data.polygons[p];
-      if (!poly || !Array.isArray(poly.outer) || poly.outer.length < 4) continue;
-      var outer = poly.outer;
-      var holes = [];
-      if (Array.isArray(poly.holes)) {
-        for (var h = 0; h < poly.holes.length; h += 1) {
-          var holeRing = poly.holes[h];
-          if (!Array.isArray(holeRing) || holeRing.length < 4) continue;
-          holes.push({ ring: holeRing, bbox: ringBBox(holeRing), bands: buildRingIndex(holeRing) });
-          addRingSegments(holeRing);
-        }
-      }
-      addRingSegments(outer);
-      polygons.push({ outer: outer, bbox: ringBBox(outer), bands: buildRingIndex(outer), holes: holes });
-    }
-    if (!polygons.length) return null;
-
-    function contains(lng, lat) {
-      for (var i = 0; i < polygons.length; i += 1) {
-        var poly = polygons[i];
-        var bb = poly.bbox;
-        if (lng < bb[0] || lng > bb[2] || lat < bb[1] || lat > bb[3]) continue;
-        if (!pointInRingXY(lng, lat, poly.outer, poly.bands)) continue;
-        var inHole = false;
-        for (var k = 0; k < poly.holes.length; k += 1) {
-          var hole = poly.holes[k];
-          var hb = hole.bbox;
-          if (lng < hb[0] || lng > hb[2] || lat < hb[1] || lat > hb[3]) continue;
-          if (pointInRingXY(lng, lat, hole.ring, hole.bands)) {
-            inHole = true;
-            break;
-          }
-        }
-        if (!inHole) return true;
-      }
-      return false;
-    }
-
-    function distanceToBorderKm(lng, lat) {
-      var key = Math.floor(lng / BORDER_CELL_DEG) + ':' + Math.floor(lat / BORDER_CELL_DEG);
-      var segments = grid[key];
-      if (!segments || !segments.length) return Infinity;
-      var kx = 111.32 * Math.cos(lat * Math.PI / 180);
-      var ky = 110.57;
-      var best = Infinity;
-      for (var i = 0; i < segments.length; i += 1) {
-        var s = segments[i];
-        var ax = (s.x1 - lng) * kx, ay = (s.y1 - lat) * ky;
-        var bx = (s.x2 - lng) * kx, by = (s.y2 - lat) * ky;
-        var dx = bx - ax, dy = by - ay;
-        var lenSq = dx * dx + dy * dy;
-        var t = 0;
-        if (lenSq > 0) {
-          t = -(ax * dx + ay * dy) / lenSq;
-          if (t < 0) t = 0;
-          else if (t > 1) t = 1;
-        }
-        var px = ax + dx * t, py = ay + dy * t;
-        var d = px * px + py * py;
-        if (d < best) best = d;
-      }
-      return Math.sqrt(best);
-    }
-
-    // Проверяем все точки фактической геометрии маршрута. Небольшие выходы за границу
-    // в пределах допуска (погрешность генерализации) считаются допустимыми.
-    function isRouteInside(coords, toleranceKm) {
-      if (!Array.isArray(coords) || coords.length < 2) return false;
-      var tolerance = isFinite(toleranceKm) ? Number(toleranceKm) : ROUTE_BORDER_TOLERANCE_KM;
-      var validPoints = 0;
-      for (var i = 0; i < coords.length; i += 1) {
-        var c = coords[i];
-        if (!Array.isArray(c) || c.length < 2) continue;
-        var lng = Number(c[0]);
-        var lat = Number(c[1]);
-        if (!isFinite(lng) || !isFinite(lat)) continue;
-        validPoints += 1;
-        if (contains(lng, lat)) continue;
-        if (distanceToBorderKm(lng, lat) > tolerance) return false;
-      }
-      return validPoints >= 2;
-    }
-
-    return {
-      contains: contains,
-      isRouteInside: isRouteInside,
-      toleranceKm: ROUTE_BORDER_TOLERANCE_KM,
-      polygonCount: polygons.length
-    };
-  }
-
   // ---------- Инициализация карты ----------
 
-  function initMap(mapEl, root, data, basemap, borderData) {
+  function initMap(mapEl, root, data, basemap) {
     var L = window.L;
     var loadingEl = root.querySelector('[data-map-loading]');
     var panel = root.querySelector('[data-route-panel]');
@@ -617,12 +381,6 @@
     var panelClose = root.querySelector('[data-route-close]');
     var formLinks = Array.prototype.slice.call(root.querySelectorAll('[data-route-form]'));
     var waLink = root.querySelector('[data-route-whatsapp]');
-    var routeInfo = root.querySelector('[data-route-info]');
-    var routeStatus = root.querySelector('[data-route-status]');
-    var routeMeta = root.querySelector('[data-route-meta]');
-    var routeDistance = root.querySelector('[data-route-distance]');
-    var routeTime = root.querySelector('[data-route-time]');
-    var routeRetry = root.querySelector('[data-route-retry]');
     var layerNote = root.querySelector('[data-map-layer-note]');
     var overviewBtn = root.querySelector('[data-route-overview]');
     var homeBtn = root.querySelector('[data-map-home]');
@@ -635,9 +393,6 @@
     var searchStatus = root.querySelector('[data-search-status]');
     var searchResults = root.querySelector('[data-search-results]');
 
-    // Проверялка географии маршрута по государственной границе России
-    var russiaBorder = buildRussiaBorder(borderData);
-
     var cities = Array.isArray(data && data.cities) ? data.cities : [];
     var origin = null;
     for (var i = 0; i < cities.length; i += 1) {
@@ -649,17 +404,13 @@
       return;
     }
 
-    // Статистика и пояснение разницы между числом субъектов и направлений
+    // Статистика рассчитывается из данных направлений (исключённые города не учитываются)
     var totalSubjects = cities.reduce(function (sum, c) { return sum + (Number(c.subjects) || 1); }, 0);
     var destinations = cities.length - 1;
     var subjectsEl = root.querySelector('[data-map-subjects]');
     var destEl = root.querySelector('[data-map-destinations]');
     if (subjectsEl) subjectsEl.textContent = String(totalSubjects);
     if (destEl) destEl.textContent = String(destinations);
-    var explainEl = root.querySelector('[data-map-explain] span');
-    if (explainEl) {
-      explainEl.textContent = totalSubjects + ' субъектов РФ и ' + destinations + ' направлений: Москва и Санкт-Петербург — административные центры двух субъектов каждый, а Белгород — точка отправления. Через поиск можно построить маршрут до любого другого населённого пункта России.';
-    }
 
     // На сенсорных экранах карта не перехватывает свайпы: вертикальный жест прокручивает
     // страницу, а масштаб меняется кнопками +/−, двойным касанием или щипком.
@@ -690,8 +441,8 @@
       zoomOutTitle: 'Отдалить'
     }).addTo(map);
 
-    // Панели слоёв: подложка → реки/озёра → тайлы OSM → дуги → геоподписи → маршрут → маркеры городов
-    var paneDefs = { basePane: 210, waterPane: 220, osmPane: 230, arcsPane: 300, labelPane: 430, routePane: 450 };
+    // Панели слоёв: подложка → реки/озёра → тайлы OSM → декоративные дуги → геоподписи → маркеры городов
+    var paneDefs = { basePane: 210, waterPane: 220, osmPane: 230, arcsPane: 300, labelPane: 430 };
     Object.keys(paneDefs).forEach(function (name) {
       var pane = map.createPane(name);
       pane.style.zIndex = String(paneDefs[name]);
@@ -836,11 +587,9 @@
       });
     }
 
-    // ---------- Маршруты общего обзора (дуги) и маркеры городов ----------
+    // ---------- Декоративные дуги направлений и маркеры городов ----------
 
     var arcsRenderer = L.svg({ pane: 'arcsPane', padding: 0.6 });
-    var routeRenderer = L.svg({ pane: 'routePane', padding: 0.8 });
-    var routeLayer = L.layerGroup().addTo(map);
 
     var markers = [];
     var routes = [];
@@ -849,9 +598,6 @@
     var activeCity = null;
     var hoverCity = null;
     var activeTrigger = null;
-    var routeRequestId = 0;
-    var routeAbort = null;
-    var routeState = 'idle';
     var customMarkerEntry = null;
 
     // Состояние поиска населённых пунктов
@@ -948,7 +694,7 @@
       if (!el) return;
       el.classList.toggle('is-cluster-hidden', Boolean(hidden));
       if (hidden) {
-        el.classList.remove('is-label-visible', 'is-label-left', 'is-label-right', 'is-label-below');
+        el.classList.remove('is-label-visible', 'is-label-left', 'is-label-right', 'is-label-below', 'is-label-side-right', 'is-label-side-left');
       }
     }
 
@@ -1039,19 +785,81 @@
       }
     }
 
+    // Десктоп: без кластеров, но с постепенным раскрытием маркеров по значимости и
+    // проверкой пересечений в экранных пикселях — города остаются на реальных координатах.
+    function desktopMarkerAllowed(city, zoom) {
+      if (city.origin || city === activeCity) return true;
+      if (zoom >= DESKTOP_ALL_MARKERS_ZOOM) return true;
+      if (city.major) return true;
+      var rank = CITY_SIGNIFICANCE[city.name];
+      if (zoom >= DESKTOP_THIRD_TIER_ZOOM) return rank != null && rank <= 50;
+      if (zoom >= DESKTOP_SECOND_TIER_ZOOM) return rank != null && rank <= 26;
+      return false;
+    }
+
+    function updateDesktopMarkers() {
+      var zoom = map.getZoom();
+      var width = mapEl.clientWidth;
+      var height = mapEl.clientHeight;
+      var spacing = zoom < 4 ? 2 : (zoom < 5 ? 1 : 0.5);
+      var ordered = markers.slice().sort(function (a, b) {
+        return cityPriority(a.city) - cityPriority(b.city);
+      });
+      var shown = [];
+
+      ordered.forEach(function (item) {
+        var city = item.city;
+        if (!city) return;
+        if (city.custom) {
+          // Населённый пункт из поиска всегда виден и получает увеличенную зону наведения
+          setMarkerClusterHidden(item, false);
+          var customPt = map.latLngToContainerPoint([city.lat, city.lng]);
+          shown.push({ x: customPt.x, y: customPt.y, r: 8 });
+          return;
+        }
+        if (city.origin || city === activeCity) {
+          setMarkerClusterHidden(item, false);
+          var fixedPt = map.latLngToContainerPoint([city.lat, city.lng]);
+          shown.push({ x: fixedPt.x, y: fixedPt.y, r: city.origin ? 11 : 8 });
+          return;
+        }
+        if (!desktopMarkerAllowed(city, zoom)) {
+          setMarkerClusterHidden(item, true);
+          return;
+        }
+        var pt = map.latLngToContainerPoint([city.lat, city.lng]);
+        if (pt.x < -24 || pt.y < -24 || pt.x > width + 24 || pt.y > height + 24) {
+          setMarkerClusterHidden(item, true);
+          return;
+        }
+        var radius = city.major ? 6.5 : 6;
+        var collides = shown.some(function (point) {
+          return Math.hypot(pt.x - point.x, pt.y - point.y) < radius + point.r + spacing;
+        });
+        if (collides) {
+          setMarkerClusterHidden(item, true);
+          return;
+        }
+        setMarkerClusterHidden(item, false);
+        shown.push({ x: pt.x, y: pt.y, r: radius });
+      });
+    }
+
     function updateMarkerClusters() {
       clearClusterMarkers();
       var compact = isCompactLayout();
       root.classList.toggle('is-compact-map', compact);
 
       if (!compact) {
-        markers.forEach(function (item) { setMarkerClusterHidden(item, false); });
+        updateDesktopMarkers();
+        refreshArcStyles();
         return;
       }
 
       var zoom = map.getZoom();
       if (zoom >= CLUSTER_MAX_ZOOM) {
         markers.forEach(function (item) { setMarkerClusterHidden(item, false); });
+        refreshArcStyles();
         return;
       }
 
@@ -1280,9 +1088,10 @@
           createClusterMarker(group);
         }
       });
+      refreshArcStyles();
     }
 
-    // ---------- Состояния дуг ----------
+    // ---------- Состояния декоративных дуг ----------
 
     function applyArcState(line, state, styles) {
       if (!line) return;
@@ -1290,17 +1099,41 @@
       line.setStyle(palette[state] || palette.base);
     }
 
+    function arcStylesForZoom() {
+      if (areTilesActive()) return TILE_ARC_STYLES;
+      return map.getZoom() >= 2.5 ? MID_ARC_STYLES : ARC_STYLES;
+    }
+
+    function isArcCityVisible(city) {
+      if (!city || !city._marker) return false;
+      var el = city._marker.getElement();
+      return Boolean(el && !el.classList.contains('is-cluster-hidden'));
+    }
+
     function refreshArcStyles() {
-      var styles = areTilesActive() ? TILE_ARC_STYLES : ARC_STYLES;
-      var routeMode = activeCity && !activeCity.origin;
+      var styles = arcStylesForZoom();
+      var selected = activeCity && !activeCity.origin ? activeCity : null;
       routes.forEach(function (item) {
-        var state = 'base';
-        if (routeMode) {
-          state = (item.city === hoverCity && item.city !== activeCity) ? 'dimHover' : 'dim';
-        } else if (!activeCity || activeCity.origin) {
-          state = item.city === hoverCity ? 'hover' : 'base';
+        var line = item.line;
+        if (!line) return;
+        var pathEl = line._path;
+        var visible = isArcCityVisible(item.city);
+        // Дуги показываем только к видимым маркерам: это уменьшает визуальный шум
+        // и сохраняет понятную связь каждого раскрытого направления с Белгородом.
+        if (pathEl) pathEl.style.display = visible ? '' : 'none';
+        if (!visible) {
+          line.setStyle({ opacity: 0 });
+          return;
         }
-        applyArcState(item.line, state, styles);
+        var state = 'base';
+        if (selected) {
+          if (item.city === selected) state = 'selected';
+          else if (item.city === hoverCity && item.city !== selected) state = 'dimHover';
+          else state = 'dim';
+        } else if (item.city === hoverCity) {
+          state = 'hover';
+        }
+        applyArcState(line, state, styles);
       });
     }
 
@@ -1427,9 +1260,9 @@
         var latlng = city._marker.getLatLng();
         if (!bounds.contains(latlng)) return;
         var pt = map.latLngToContainerPoint(latlng);
-        var half = city.origin ? 17 : 9;
-        markerDots.push({ left: pt.x - 8, right: pt.x + 8, top: pt.y - 8, bottom: pt.y + 8 });
-        if (compact) visibleMarkerBlocks.push({ left: pt.x - half, right: pt.x + half, top: pt.y - half, bottom: pt.y + half, owner: city });
+        var half = compact ? (city.origin ? 17 : 9) : (city.origin ? 11 : 7);
+        markerDots.push({ left: pt.x - (compact ? 8 : 6), right: pt.x + (compact ? 8 : 6), top: pt.y - (compact ? 8 : 6), bottom: pt.y + (compact ? 8 : 6) });
+        visibleMarkerBlocks.push({ left: pt.x - half, right: pt.x + half, top: pt.y - half, bottom: pt.y + half, owner: city });
       });
       activeClusters.forEach(function (cluster) {
         var pt = map.latLngToContainerPoint(cluster.latlng);
@@ -1439,7 +1272,6 @@
       });
 
       function collidesWithVisibleMarker(rect, owner, pad) {
-        if (!compact) return false;
         for (var i = 0; i < visibleMarkerBlocks.length; i += 1) {
           var block = visibleMarkerBlocks[i];
           if (block.owner === owner) continue;
@@ -1577,69 +1409,115 @@
         var width = label.offsetWidth || labelWidthFor(city.name);
         var iconHalf = city.origin ? 19 : 14;
         var isActive = city === activeCity;
-        var labelBelow = compact && Boolean(city.origin) && !isActive;
-        var labelHeight = label.offsetHeight || 23;
-        var rect;
-        if (labelBelow) {
-          rect = {
-            left: pt.x - width / 2,
-            right: pt.x + width / 2,
-            top: pt.y + iconHalf + 2,
-            bottom: pt.y + iconHalf + 2 + labelHeight
-          };
-          if (inBounds && rect.bottom > size.y - 2) {
-            labelBelow = false;
-            rect = { left: pt.x - width / 2, right: pt.x + width / 2, top: pt.y - 36, bottom: pt.y - 12 };
+        var labelHeight = label.offsetHeight || (city.origin ? 32 : 27);
+        var allowed = false;
+        if (isActive) allowed = inBounds;
+        else if (tilesActive) allowed = Boolean(city.origin);
+        else if (compact) allowed = Boolean(city.origin) || (isPrimaryCity(city) ? zoom >= 1.25 : zoom >= 3);
+        else if (city.origin) allowed = true;
+        else if (city.major) allowed = zoom >= MAJOR_LABELS_MIN_ZOOM;
+        else if (isPrimaryCity(city)) allowed = zoom >= PRIMARY_LABELS_MIN_ZOOM;
+        else allowed = zoom >= ALL_LABELS_MIN_ZOOM;
+
+        // Геометрия совпадает с CSS: подпись над маркером или под ним, с выравниванием
+        // по центру / левому / правому краю относительно маркера.
+        function buildCityRect(below, align, side) {
+          var rect;
+          if (side === 'right' || side === 'left') {
+            var centerTop = pt.y - labelHeight / 2;
+            if (side === 'right') {
+              rect = { left: pt.x + iconHalf + 2, right: pt.x + iconHalf + 2 + width, top: centerTop, bottom: centerTop + labelHeight };
+            } else {
+              rect = { right: pt.x - iconHalf - 2, left: pt.x - iconHalf - 2 - width, top: centerTop, bottom: centerTop + labelHeight };
+            }
+            return rect;
           }
-        } else {
-          rect = { left: pt.x - width / 2, right: pt.x + width / 2, top: pt.y - 36, bottom: pt.y - 12 };
-        }
-        var align = '';
-        if (inBounds && rect.left < 4) {
-          rect.left = pt.x - iconHalf;
-          rect.right = rect.left + width;
-          align = 'left';
-        } else if (inBounds && rect.right > size.x - 4) {
-          rect.right = pt.x + iconHalf;
-          rect.left = rect.right - width;
-          align = 'right';
+          if (below) {
+            var top = pt.y + iconHalf + 2;
+            rect = { left: pt.x - width / 2, right: pt.x + width / 2, top: top, bottom: top + labelHeight };
+          } else {
+            var bottom = pt.y - (city.origin ? 21 : 13);
+            rect = { left: pt.x - width / 2, right: pt.x + width / 2, top: bottom - labelHeight, bottom: bottom };
+          }
+          if (align === 'left') {
+            rect.left = pt.x - iconHalf;
+            rect.right = rect.left + width;
+          } else if (align === 'right') {
+            rect.right = pt.x + iconHalf;
+            rect.left = rect.right - width;
+          }
+          return rect;
         }
 
-        var fits = inBounds && rect.left >= -2 && rect.right <= size.x + 2 && rect.top >= -4 && rect.bottom <= size.y + 4;
-        var underControl = Boolean(controlBlock && rectsOverlap(rect, controlBlock, 0));
-        var collides = placedLabels.some(function (r) { return rectsOverlap(rect, r, compact ? 5 : 6); });
-        var overlapsMarker = collidesWithVisibleMarker(rect, city, 3);
+        var basePlacement = compact && city.origin
+          ? [
+            { below: true, align: '' }, { below: true, align: 'left' }, { below: true, align: 'right' },
+            { below: false, align: '' }, { below: false, align: 'left' }, { below: false, align: 'right' }
+          ]
+          : [
+            { below: false, align: '' }, { below: true, align: '' },
+            { below: false, align: 'left' }, { below: false, align: 'right' },
+            { below: true, align: 'left' }, { below: true, align: 'right' }
+          ];
+        var cityPlacements = city.origin
+          ? basePlacement.concat([{ side: 'right' }, { side: 'left' }])
+          : basePlacement;
+
         var show = false;
-
-        if (isActive) {
-          show = inBounds;
-        } else if (!fits || underControl) {
-          show = false;
-        } else if (tilesActive) {
-          // На детальной карте OSM названия уже есть на тайлах; оставляем только Белгород
-          show = Boolean(city.origin);
-        } else if (compact) {
-          if (city.origin) {
-            // Белгород — главная точка отправления: подпись показываем всегда
-            show = true;
-          } else if (isPrimaryCity(city)) {
-            show = zoom >= 1.25 && !collides && !overlapsMarker;
-          } else if (zoom >= 3) {
-            show = !collides && !overlapsMarker;
+        var chosenBelow = false;
+        var chosenAlign = '';
+        var chosenSide = '';
+        var chosenRect = null;
+        var allowMarkerOverlap = false;
+        for (var cp = 0; cp < cityPlacements.length; cp += 1) {
+          var placement = cityPlacements[cp];
+          var candidateRect = buildCityRect(placement.below, placement.align, placement.side);
+          var fits = inBounds && candidateRect.left >= -2 && candidateRect.right <= size.x + 2 && candidateRect.top >= -4 && candidateRect.bottom <= size.y + 4;
+          if (isActive) {
+            // Выбранный город показываем всегда, когда он в пределах карты; подпись выбирает удобную сторону
+            if (fits || (!chosenRect && inBounds)) {
+              chosenRect = candidateRect;
+              chosenBelow = Boolean(placement.below);
+              chosenAlign = placement.align || '';
+              chosenSide = placement.side || '';
+              if (fits) break;
+            }
+            continue;
           }
-        } else if (city.origin) {
-          show = !placedLabels.some(function (r) { return rectsOverlap(rect, r, 5); });
-        } else if (city.major) {
-          show = zoom >= MAJOR_LABELS_MIN_ZOOM && !placedLabels.some(function (r) { return rectsOverlap(rect, r, 6); });
-        } else if (zoom >= ALL_LABELS_MIN_ZOOM) {
-          show = !placedLabels.some(function (r) { return rectsOverlap(rect, r, 6); });
+          if (!allowed || !fits) continue;
+          if (controlBlock && rectsOverlap(candidateRect, controlBlock, 0)) continue;
+          if (placedLabels.some(function (r) { return rectsOverlap(candidateRect, r, compact ? 5 : 6); })) continue;
+          if (!allowMarkerOverlap && collidesWithVisibleMarker(candidateRect, city, 3)) continue;
+          chosenRect = candidateRect;
+          chosenBelow = Boolean(placement.below);
+          chosenAlign = placement.align || '';
+          chosenSide = placement.side || '';
+          break;
         }
-
-        if (show && !isActive) placedLabels.push(rect);
+        // Белгород — главная подпись карты: если все места заняты соседними точками,
+        // ставим её в первое подходящее место без проверки пересечения с маркерами.
+        if (!chosenRect && city.origin && !isActive && allowed && inBounds) {
+          for (var co = 0; co < cityPlacements.length && !chosenRect; co += 1) {
+            var originPlacement = cityPlacements[co];
+            var originRect = buildCityRect(originPlacement.below, originPlacement.align, originPlacement.side);
+            var originFits = originRect.left >= -2 && originRect.right <= size.x + 2 && originRect.top >= -4 && originRect.bottom <= size.y + 4;
+            if (!originFits) continue;
+            if (controlBlock && rectsOverlap(originRect, controlBlock, 0)) continue;
+            if (placedLabels.some(function (r) { return rectsOverlap(originRect, r, compact ? 5 : 6); })) continue;
+            chosenRect = originRect;
+            chosenBelow = Boolean(originPlacement.below);
+            chosenAlign = originPlacement.align || '';
+            chosenSide = originPlacement.side || '';
+          }
+        }
+        show = Boolean(chosenRect) && (isActive ? inBounds : allowed);
+        if (show) placedLabels.push(chosenRect);
         el.classList.toggle('is-label-visible', show);
-        el.classList.toggle('is-label-left', show && align === 'left');
-        el.classList.toggle('is-label-right', show && align === 'right');
-        el.classList.toggle('is-label-below', show && labelBelow);
+        el.classList.toggle('is-label-left', show && chosenAlign === 'left');
+        el.classList.toggle('is-label-right', show && chosenAlign === 'right');
+        el.classList.toggle('is-label-below', show && chosenBelow);
+        el.classList.toggle('is-label-side-right', show && chosenSide === 'right');
+        el.classList.toggle('is-label-side-left', show && chosenSide === 'left');
       });
 
       // 2. Русские географические подписи (страны, моря, регионы, озёра)
@@ -1678,65 +1556,10 @@
       });
     }
 
-    // ---------- Панель города и маршрут ----------
-
-    function setRouteInfo(state, statusText, metrics, showRetry) {
-      if (!routeInfo) return;
-      routeInfo.hidden = state === 'hidden';
-      routeInfo.classList.toggle('is-loading', state === 'loading');
-      routeInfo.classList.toggle('is-success', state === 'success');
-      routeInfo.classList.toggle('is-error', state === 'error');
-      if (routeStatus) routeStatus.textContent = statusText || '';
-
-      var distanceText = metrics && metrics.distanceText ? metrics.distanceText : '';
-      var timeText = metrics && metrics.timeText ? metrics.timeText : '';
-      if (routeMeta) routeMeta.hidden = !distanceText && !timeText;
-      if (routeDistance) {
-        routeDistance.hidden = !distanceText;
-        if (distanceText) {
-          routeDistance.innerHTML = 'Примерное расстояние: <strong>' + escapeHtml(distanceText) + '</strong>';
-        } else {
-          routeDistance.textContent = '';
-        }
-      }
-      if (routeTime) {
-        routeTime.hidden = !timeText;
-        if (timeText) {
-          routeTime.innerHTML = 'Ориентировочное время в пути: <strong>' + escapeHtml(timeText) + '</strong>';
-        } else {
-          routeTime.textContent = '';
-        }
-      }
-      if (routeRetry) routeRetry.hidden = !showRetry;
-    }
+    // ---------- Панель города и выбор направления ----------
 
     function hidePanel() {
       if (panel) panel.hidden = true;
-    }
-
-    function setEndpointClasses(city, enabled) {
-      if (!city || !city._marker) return;
-      var el = city._marker.getElement();
-      if (!el) return;
-      el.classList.toggle('is-route-start', enabled && Boolean(city.origin));
-      el.classList.toggle('is-route-end', enabled && !city.origin);
-    }
-
-    function clearRouteVisuals() {
-      routeRequestId += 1;
-      if (routeAbort) {
-        try { routeAbort.abort(); } catch (error) { /* ignore */ }
-        routeAbort = null;
-      }
-      routeLayer.clearLayers();
-      routeState = 'idle';
-      markers.forEach(function (item) {
-        setEndpointClasses(item.city, false);
-      });
-    }
-
-    function removeAllEndpointClasses() {
-      markers.forEach(function (item) { setEndpointClasses(item.city, false); });
     }
 
     function getBaseZIndex(city) {
@@ -1777,20 +1600,14 @@
         waLink.setAttribute('href', buildWhatsAppUrl(message));
       }
 
-      // Для Белгорода блок маршрута не нужен; для города он обновится в startRouting()
-      if (isOrigin) setRouteInfo('hidden', '', null, false);
-
       panel.hidden = false;
     }
 
     function clearSelection() {
-      clearRouteVisuals();
       removeCustomMarker();
       activeCity = null;
       activeTrigger = null;
       hoverCity = null;
-      updateMarkerClusters();
-      setRouteInfo('hidden', '', null, false);
       markers.forEach(function (item) {
         var el = item.marker.getElement();
         if (el) el.classList.remove('is-active');
@@ -1805,188 +1622,33 @@
         link.setAttribute('data-route-to', '');
         link.setAttribute('data-route-origin', '0');
       });
-      refreshArcStyles();
+      updateMarkerClusters();
       updateLabels();
     }
 
-    function routePadding() {
-      var narrow = mapEl.clientWidth < 768;
-      if (narrow) {
-        // Сверху справа находятся кнопки масштаба — оставляем место для конечной точки и подписи
-        return { paddingTopLeft: [22, 94], paddingBottomRight: [28, 24] };
-      }
-      // Слева внизу открыта панель города, справа сверху — кнопки масштаба
-      return { paddingTopLeft: [50, 40], paddingBottomRight: [76, 300] };
-    }
-
-    function drawRoute(city, coordinates, distance, duration) {
-      var latlngs = [];
-      for (var idx = 0; idx < coordinates.length; idx += 1) {
-        var c = coordinates[idx];
-        if (!Array.isArray(c) || c.length < 2) continue;
-        latlngs.push([Number(c[1]), Number(c[0])]);
-      }
-      if (latlngs.length < 2) throw new Error('empty_geometry');
-
-      // Упрощаем геометрию для быстрого рендера, сохраняя форму дорог
-      var span = Math.hypot(city.lng - origin.lng, city.lat - origin.lat);
-      var tolerance = span > 25 ? 0.025 : (span > 6 ? 0.012 : 0.004);
-      var simplified = simplifyLine(latlngs, tolerance);
-      if (simplified.length < 2) simplified = latlngs;
-
-      routeLayer.clearLayers();
-
-      // Тёмная подложка + мягкое золотое свечение + яркая контрастная линия маршрута
-      var casing = L.polyline(simplified, {
-        pane: 'routePane',
-        renderer: routeRenderer,
-        color: '#07090C',
-        weight: 10,
-        opacity: 0.78,
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false,
-        className: 'route-path-casing'
-      });
-      var glow = L.polyline(simplified, {
-        pane: 'routePane',
-        renderer: routeRenderer,
-        color: '#E5C158',
-        weight: 18,
-        opacity: 0.3,
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false,
-        className: 'route-path-glow'
-      });
-      var core = L.polyline(simplified, {
-        pane: 'routePane',
-        renderer: routeRenderer,
-        color: '#FFD86B',
-        weight: 5.4,
-        opacity: 1,
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false,
-        className: 'route-path'
-      });
-      routeLayer.addLayer(casing);
-      routeLayer.addLayer(glow);
-      routeLayer.addLayer(core);
-
-      removeAllEndpointClasses();
-      setEndpointClasses(origin, true);
-      setEndpointClasses(city, true);
-
-      var distanceText = formatApproxDistance(distance);
-      var timeText = formatApproxDuration(duration);
-      var metrics = (distanceText || timeText) ? { distanceText: distanceText, timeText: timeText } : null;
-
-      routeState = 'success';
-      setRouteInfo('success', 'Автомобильный маршрут по дорогам России построен', metrics, false);
-
-      // Показываем маршрут целиком, не пряча его под панелью
-      var bounds = L.latLngBounds(simplified);
-      var pad = routePadding();
-      pad.animate = !prefersReducedMotion();
-      pad.duration = 0.8;
-      map.fitBounds(bounds, pad);
-    }
-
-    function showRouteError(city, reason) {
-      routeLayer.clearLayers();
-      removeAllEndpointClasses();
-      routeState = 'error';
-      var message;
-      if (reason === 'foreign') {
-        message = city && city.custom
-          ? 'Не удалось найти автомобильный маршрут по территории России до выбранного населённого пункта: все доступные варианты проходят через другие страны. Выберите другой населённый пункт или уточните возможность поездки у менеджера.'
-          : 'Не удалось найти автомобильный маршрут по территории России: все доступные варианты проходят через другие страны. Выберите другой город или уточните возможность поездки у менеджера.';
-      } else if (reason === 'unverified') {
-        message = 'Не удалось проверить, проходит ли маршрут по территории России. Попробуйте повторить построение позже или уточните возможность поездки у менеджера.';
-      } else {
-        message = city && city.custom
-          ? 'Не удалось построить автомобильный маршрут по дорогам до выбранного населённого пункта. Сервис маршрутизации временно недоступен или маршрут не найден. Попробуйте выбрать другой населённый пункт или повторить построение позже.'
-          : 'Не удалось построить автомобильный маршрут по дорогам. Сервис маршрутизации временно недоступен или маршрут не найден. Уточните возможность поездки у менеджера или попробуйте позже.';
-      }
-      setRouteInfo('error', message, null, reason !== 'foreign');
-    }
-
-    function startRouting(city) {
-      if (!city || city.origin) return;
-
-      clearRouteVisuals();
-      routeState = 'loading';
-      setRouteInfo('loading', 'Строим автомобильный маршрут по дорогам…', '', false);
-
-      var requestId = routeRequestId;
-      var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      routeAbort = controller;
-
-      var timeoutId = window.setTimeout(function () {
-        if (controller) {
-          try { controller.abort(); } catch (error) { /* ignore */ }
+    // Центрируем выбранный город. На десктопе панель города открывается слева внизу,
+    // поэтому точка центрируется в свободной области справа от неё и не прячется под панелью.
+    function focusCityOnMap(city, animate) {
+      if (!city) return;
+      var targetZoom = Math.min(MAP_MAX_ZOOM, city.origin ? Math.max(map.getZoom(), 6.5) : Math.max(map.getZoom(), 6));
+      var size = map.getSize();
+      var shiftX = 0;
+      if (panel && !panel.hidden && mapEl.clientWidth >= 768) {
+        var panelRect = panel.getBoundingClientRect();
+        var mapRect = mapEl.getBoundingClientRect();
+        if (panelRect.width && mapRect.width) {
+          var freeLeft = panelRect.right - mapRect.left + 16;
+          var freeRight = mapRect.width;
+          if (freeRight - freeLeft >= 220) shiftX = (freeLeft + freeRight) / 2 - mapRect.width / 2;
         }
-      }, ROUTING_TIMEOUT_MS);
-
-      // alternatives=true — просим OSRM вернуть запасные варианты, чтобы выбрать
-      // маршрут, проходящий по территории России, если быстрый идёт через другие страны.
-      var url = ROUTING_URL +
-        origin.lng + ',' + origin.lat + ';' +
-        city.lng + ',' + city.lat +
-        '?overview=full&geometries=geojson&steps=false&alternatives=true';
-
-      var options = { headers: { 'Accept': 'application/json' } };
-      if (controller) options.signal = controller.signal;
-
-      fetch(url, options)
-        .then(function (response) {
-          if (!response.ok) throw new Error('routing_http_' + response.status);
-          return response.json();
-        })
-        .then(function (payload) {
-          window.clearTimeout(timeoutId);
-          if (requestId !== routeRequestId) return; // запрос устарел (выбран другой город / закрыта панель)
-          if (routeAbort === controller) routeAbort = null;
-
-          if (!payload || payload.code !== 'Ok' || !Array.isArray(payload.routes) || !payload.routes.length) {
-            throw new Error('route_not_found');
-          }
-          if (!russiaBorder) throw new Error('border_unavailable');
-
-          // Проверяем каждый вариант по фактической геометрии: маршрут должен проходить
-          // по территории России (допускаются лишь небольшие пограничные погрешности).
-          var selected = null;
-          var hadForeign = false;
-          for (var r = 0; r < payload.routes.length; r += 1) {
-            var candidate = payload.routes[r];
-            var candidateCoords = candidate && candidate.geometry && candidate.geometry.coordinates;
-            if (!Array.isArray(candidateCoords) || candidateCoords.length < 2) continue;
-            if (!russiaBorder.isRouteInside(candidateCoords)) {
-              hadForeign = true;
-              continue;
-            }
-            var candidateDistance = Number(candidate.distance);
-            var candidateDuration = Number(candidate.duration);
-            if (!isFinite(candidateDistance) || !isFinite(candidateDuration) || candidateDistance <= 0 || candidateDuration <= 0) continue;
-            if (!selected || candidateDuration < selected.duration || (candidateDuration === selected.duration && candidateDistance < selected.distance)) {
-              selected = { coordinates: candidateCoords, distance: candidateDistance, duration: candidateDuration };
-            }
-          }
-          if (!selected) {
-            throw new Error(hadForeign ? 'route_foreign' : 'route_not_found');
-          }
-
-          drawRoute(city, selected.coordinates, selected.distance, selected.duration);
-        })
-        .catch(function (error) {
-          window.clearTimeout(timeoutId);
-          if (requestId !== routeRequestId) return; // отменённый предыдущий запрос — не показываем ошибку
-          if (routeAbort === controller) routeAbort = null;
-          var code = error && error.message;
-          var reason = code === 'route_foreign' ? 'foreign' : (code === 'border_unavailable' ? 'unverified' : 'unavailable');
-          showRouteError(city, reason);
-        });
+      }
+      var point = map.project(L.latLng(city.lat, city.lng), targetZoom);
+      var targetLatLng = map.unproject(point.add(L.point(-shiftX, 0)), targetZoom);
+      if (animate && !prefersReducedMotion()) {
+        map.flyTo(targetLatLng, targetZoom, { duration: 0.75, easeLinearity: 0.25 });
+      } else {
+        map.setView(targetLatLng, targetZoom, { animate: false });
+      }
     }
 
     function selectCity(city) {
@@ -1999,18 +1661,11 @@
       }
 
       if (activeCity === city) {
-        if (!city.origin && routeState === 'error') {
-          hoverCity = null;
-          refreshArcStyles();
-          startRouting(city);
-        } else {
-          showPanel(city);
-        }
+        showPanel(city);
+        focusCityOnMap(city, true);
         return;
       }
 
-      // Сбрасываем предыдущий маршрут и активные классы
-      clearRouteVisuals();
       // Населенный пункт из поиска получает собственный маркер на карте;
       // при выборе города из списка административных центров его убираем.
       if (city.custom) {
@@ -2021,7 +1676,6 @@
       activeCity = city;
       hoverCity = null;
       activeTrigger = city._marker.getElement();
-      var isOrigin = Boolean(city.origin);
       updateMarkerClusters();
 
       markers.forEach(function (item) {
@@ -2036,15 +1690,10 @@
       });
 
       root.classList.add('is-selected');
-      refreshArcStyles();
       showPanel(city);
       updateLabels();
-
-      if (!isOrigin) {
-        startRouting(city);
-      } else {
-        setRouteInfo('hidden', '', null, false);
-      }
+      refreshArcStyles();
+      focusCityOnMap(city, true);
 
       // На смартфонах подсказка находится под картой — прокручиваем к ней,
       // если она оказалась за пределами экрана.
@@ -2080,6 +1729,9 @@
       searchStatus.hidden = !text;
       searchStatus.textContent = text || '';
       searchStatus.classList.toggle('is-error', kind === 'error');
+      // Когда открыт список результатов, статус остаётся только для screen reader
+      // и не увеличивает высоту верхней панели и не перекрывает выпадающий список.
+      searchStatus.classList.toggle('is-results', kind === 'results');
     }
 
     function hideSearchResults() {
@@ -2154,7 +1806,7 @@
       if (searchInput) searchInput.setAttribute('aria-expanded', 'true');
       setSearchStatus('results', items.length > 1
         ? 'Найдено несколько населённых пунктов — выберите подходящий.'
-        : 'Найден 1 населённый пункт — нажмите, чтобы построить маршрут.');
+        : 'Найден 1 населённый пункт — нажмите, чтобы выбрать его на карте.');
     }
 
     function chooseSearchPlace(place) {
@@ -2168,10 +1820,17 @@
       if (searchInput) searchInput.value = place.name;
       updateSearchClear();
 
-      // Если выбран сам Белгород — показываем точку отправления без маршрута
-      if (normalizeMatchText(place.name) === normalizeMatchText(origin.name) && Math.abs(place.lat - origin.lat) < 0.5 && Math.abs(place.lng - origin.lng) < 0.5) {
-        selectCity(origin);
-        return;
+      // Если найденный населённый пункт совпадает с одним из направлений (в том числе
+      // с Белгородом), выбираем существующий маркер, чтобы не создавать дубликат на карте.
+      var normalizedName = normalizeMatchText(place.name);
+      for (var ci = 0; ci < cities.length; ci += 1) {
+        var candidate = cities[ci];
+        if (normalizeMatchText(candidate.name) === normalizedName &&
+            Math.abs(candidate.lat - place.lat) < 0.6 &&
+            Math.abs(candidate.lng - place.lng) < 0.6) {
+          selectCity(candidate);
+          return;
+        }
       }
 
       selectCity({
@@ -2395,23 +2054,12 @@
       homeBtn.addEventListener('click', function () {
         clearSearchInput();
         clearSelection();
-        var target = [origin.lat, origin.lng];
-        if (prefersReducedMotion()) {
-          map.setView(target, 6.5, { animate: false });
-        } else {
-          map.flyTo(target, 6.5, { duration: 0.9 });
-        }
+        focusCityOnMap(origin, true);
       });
     }
 
     if (fitBtn) fitBtn.addEventListener('click', goToOverview);
     if (overviewBtn) overviewBtn.addEventListener('click', goToOverview);
-
-    if (routeRetry) {
-      routeRetry.addEventListener('click', function () {
-        if (activeCity && !activeCity.origin) startRouting(activeCity);
-      });
-    }
 
     if (panelClose) {
       panelClose.addEventListener('click', function () {
@@ -2446,8 +2094,7 @@
     });
 
     // «Уточнить поездку» / «Заказать поездку»: подставляем выбранный город в существующую
-    // форму заявки (на контактах — быстрая форма #quick-to, на главной — #lead-to)
-    // и даём main.js плавно прокрутить к #lead-form.
+    // форму заявки (#lead-to, #lead-comment) и даём main.js плавно прокрутить к #lead-form.
     formLinks.forEach(function (link) {
       link.addEventListener('click', function () {
         var isOrigin = link.getAttribute('data-route-origin') === '1';
@@ -2471,15 +2118,20 @@
       });
     });
 
+    function syncZoomState() {
+      mapEl.setAttribute('data-map-zoom', String(map.getZoom()));
+    }
+
     map.on('zoomend', function () {
       syncTileState();
-      refreshArcStyles();
       updateMarkerClusters();
       updateLabels();
+      syncZoomState();
     });
     map.on('moveend', function () {
       updateMarkerClusters();
       updateLabels();
+      syncZoomState();
     });
 
     var resizeTimer = null;
@@ -2507,10 +2159,10 @@
     window.requestAnimationFrame(function () {
       map.invalidateSize();
       syncTileState();
-      refreshArcStyles();
       updateMarkerClusters();
       updateLabels();
       markRegionPaths();
+      syncZoomState();
       if (loadingEl) loadingEl.classList.add('is-hidden');
     });
 
@@ -2519,6 +2171,7 @@
       syncTileState();
       updateMarkerClusters();
       updateLabels();
+      syncZoomState();
       if (loadingEl) loadingEl.classList.add('is-hidden');
     });
   }
@@ -2527,8 +2180,8 @@
 
   var leafletLoaderPromise = null;
 
-  // На странице контактов Leaflet подключён статически, а на главной карта находится
-  // ниже первого экрана, поэтому библиотека и данные загружаются при приближении к секции.
+  // Карта находится ниже первого экрана, поэтому Leaflet и данные загружаются
+  // лениво — при приближении к секции #directions.
   function loadLeaflet() {
     if (window.L) return Promise.resolve();
     if (leafletLoaderPromise) return leafletLoaderPromise;
@@ -2620,12 +2273,11 @@
           if (typeof window.L === 'undefined') throw new Error('leaflet_not_loaded');
           return Promise.all([
             fetchJson(ROUTES_URL),
-            fetchJson(BASEMAP_URL).catch(function () { return null; }),
-            fetchJson(RUSSIA_BORDER_URL).catch(function () { return null; })
+            fetchJson(BASEMAP_URL).catch(function () { return null; })
           ]);
         })
         .then(function (results) {
-          initMap(mapEl, root, results[0], results[1], results[2]);
+          initMap(mapEl, root, results[0], results[1]);
           mapEl.setAttribute('data-map-ready', '1');
         })
         .catch(function (error) {
@@ -2636,7 +2288,7 @@
             loadingEl,
             isLeafletError
               ? 'Не удалось загрузить библиотеку карты. Обновите страницу и попробуйте снова.'
-              : 'Не удалось загрузить карту направлений. Обновите страницу или напишите нам в WhatsApp — подскажем маршрут.'
+              : 'Не удалось загрузить карту направлений. Обновите страницу и попробуйте снова.'
           );
         });
     }

@@ -51,7 +51,7 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://tile.openstreetmap.org",
   "font-src 'self'",
-  "connect-src 'self' https://routing.openstreetmap.de https://nominatim.openstreetmap.org",
+  "connect-src 'self' https://nominatim.openstreetmap.org",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
