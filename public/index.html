@@ -35,8 +35,10 @@
   <link rel="preload" as="image" href="assets/images/hero/hero-main.jpg" fetchpriority="high">
 
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/route-map.css?v=2">
   <script src="assets/js/config.js" defer></script>
   <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/route-map.js?v=2" defer></script>
 </head>
 <body data-page="index">
   <a class="skip-link" href="#main">Перейти к основному содержанию</a>
@@ -312,6 +314,93 @@
             <a class="text-link" href="services.html#service-transfer" aria-label="Подробнее об услуге «Трансферы»">Подробнее <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
           </div>
         </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section--home-map" id="directions" aria-labelledby="home-map-title">
+  <div class="container">
+    <div class="section-head section-head--center reveal">
+      <span class="eyebrow">География поездок</span>
+      <h2 class="section-title" id="home-map-title">Из Белгорода — <em>по всей России</em></h2>
+      <p class="section-lead">Осуществляем междугородние поездки и перевозки по России. Выберите интересующий город на карте или найдите направление через поиск.</p>
+    </div>
+
+    <div class="home-map__widget" data-route-map data-map-lazy>
+      <div class="route-map route-map--home">
+        <div class="route-map__toolbar">
+          <div class="route-map__stats">
+            <span class="route-map__stat"><strong data-map-subjects>88</strong><span>субъектов РФ</span></span>
+            <span class="route-map__stat"><strong data-map-destinations>85</strong><span>направлений из Белгорода</span></span>
+          </div>
+          <div class="route-map__actions">
+            <button class="btn btn--ghost btn--sm route-map__btn" type="button" data-map-home>Вернуться к Белгороду</button>
+            <button class="btn btn--ghost btn--sm route-map__btn" type="button" data-map-fit>К обзору направлений</button>
+          </div>
+        </div>
+
+        <div class="route-map__search" data-map-search>
+          <div class="route-search" role="search" aria-label="Поиск города или населённого пункта России">
+            <label class="sr-only" for="route-search-input">Город или населённый пункт России</label>
+            <div class="route-search__field">
+              <svg class="icon route-search__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-3.6-3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <input class="route-search__input" id="route-search-input" type="search" name="route-search" placeholder="Например: Старый Оскол, Губкин, Воронеж" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="route-search-results" data-search-input>
+              <span class="route-search__spinner" data-search-spinner hidden aria-hidden="true"></span>
+              <button class="route-search__clear" type="button" aria-label="Очистить поиск" title="Очистить поиск" data-search-clear hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg></button>
+            </div>
+            <button class="btn btn--gold btn--sm route-search__submit" type="button" data-search-submit>Найти</button>
+          </div>
+          <p class="route-search__status" data-search-status role="status" aria-live="polite" hidden></p>
+          <div class="route-search__results" id="route-search-results" role="listbox" aria-label="Населённые пункты России" data-search-results hidden></div>
+        </div>
+
+        <p class="route-map__explain" data-map-explain><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-info"></use></svg><span>88 субъектов РФ и 85 направлений: Москва и Санкт-Петербург — административные центры двух субъектов каждый, а Белгород — точка отправления. Через поиск можно построить маршрут до любого другого населённого пункта России.</span></p>
+
+        <div class="route-map__canvas-wrap">
+          <div class="route-map__canvas" id="route-map" role="application" aria-label="Интерактивная карта России: направления пассажирских перевозок из Белгорода"></div>
+          <div class="route-map__loading" data-map-loading>Загружаем карту…</div>
+
+          <aside class="route-panel" data-route-panel aria-live="polite" hidden>
+            <button class="route-panel__close" type="button" aria-label="Закрыть информацию о городе" data-route-close><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg></button>
+            <span class="route-panel__eyebrow">Направление из Белгорода</span>
+            <h3 class="route-panel__title" data-route-title>Выберите город на карте</h3>
+            <p class="route-panel__region" data-route-region></p>
+            <p class="route-panel__text" data-route-text>Нажмите на маркер города или найдите населённый пункт через поиск, чтобы уточнить возможность поездки.</p>
+            <div class="route-panel__route" data-route-info hidden>
+              <p class="route-panel__status" data-route-status aria-live="polite"></p>
+              <div class="route-panel__meta" data-route-meta hidden>
+                <p class="route-panel__metric" data-route-distance></p>
+                <p class="route-panel__metric" data-route-time></p>
+                <p class="route-panel__approx">Расстояние и время указаны ориентировочно и могут изменяться в зависимости от выбранного маршрута, дорожной обстановки и условий поездки.</p>
+              </div>
+              <button class="route-panel__retry" type="button" data-route-retry hidden>Повторить построение маршрута</button>
+            </div>
+            <div class="route-panel__actions">
+              <a class="btn btn--gold btn--sm" href="#lead-form" data-route-form>Уточнить поездку</a>
+              <a class="btn btn--whatsapp btn--sm" href="#" target="_blank" rel="noopener noreferrer" data-route-whatsapp>WhatsApp</a>
+            </div>
+            <button class="route-panel__overview" type="button" data-route-overview>К обзору всех направлений</button>
+          </aside>
+        </div>
+
+        <div class="route-map__footer">
+          <div class="route-map__legend" aria-label="Обозначения на карте">
+            <span class="route-map__legend-item"><span class="route-map__legend-hub" aria-hidden="true"></span>Белгород — точка отправления</span>
+            <span class="route-map__legend-item"><span class="route-map__legend-line" aria-hidden="true"></span>Возможные направления</span>
+            <span class="route-map__legend-item"><span class="route-map__legend-route" aria-hidden="true"></span>Автомобильный маршрут</span>
+            <span class="route-map__legend-item"><span class="route-map__legend-city" aria-hidden="true"></span>Административные центры</span>
+          </div>
+          <div class="route-map__attribution">Карта: <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet</a> · Геоданные: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a> · Маршруты: <a href="https://project-osrm.org/" target="_blank" rel="noopener noreferrer">OSRM</a>, поиск городов: <a href="https://nominatim.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Nominatim</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></div>
+        </div>
+      </div>
+
+      <div class="route-map-cta reveal">
+        <div class="route-map-cta__content">
+          <h3 class="route-map-cta__title">Планируете поездку?</h3>
+          <p class="route-map-cta__text">Оставьте заявку, и мы поможем организовать поездку в нужном направлении.</p>
+        </div>
+        <a class="btn btn--gold btn--lg route-map-cta__btn" href="#lead-form" data-route-form>Заказать поездку <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></a>
+      </div>
     </div>
   </div>
 </section>

@@ -6,6 +6,8 @@
  *  — дуги общего обзора направлений и подписи городов без наложений;
  *  — при выборе города строится реальный автомобильный маршрут через OSRM
  *    (public FOSSGIS instance routing.openstreetmap.de, без API-ключа);
+ *  — поиск любого города или населённого пункта России через Nominatim
+ *    (nominatim.openstreetmap.org, без API-ключа) с дебаунсом, кэшем и ограничением частоты;
  *  — панель города, «Уточнить поездку», WhatsApp, возврат к обзору.
  *
  * Данные: public/assets/data/routes.json, public/assets/data/basemap.json.
@@ -22,6 +24,28 @@
   // поднять собственный OSRM/GraphHopper/Valhalla и заменить этот адрес.
   var ROUTING_URL = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/';
   var ROUTING_TIMEOUT_MS = 20000;
+
+  // Граница России (Natural Earth 1:50m, public domain) для проверки геометрии маршрута.
+  // Файл загружается один раз при инициализации карты и кэшируется браузером.
+  var RUSSIA_BORDER_URL = 'assets/data/russia-border.json?v=1';
+  var ROUTE_BORDER_TOLERANCE_KM = 15;
+
+  // Публичный геокодер Nominatim (OpenStreetMap). Бесплатный сервис без SLA:
+  // запросы ограничены по частоте, результаты кэшируются. Для замены сервиса
+  // достаточно изменить endpoint и функцию normalizeGeocoderResults().
+  var GEOCODER = {
+    endpoint: 'https://nominatim.openstreetmap.org/search',
+    countryCodes: 'ru',
+    limit: 8,
+    maxResults: 6,
+    minQueryLength: 3,
+    debounceMs: 700,
+    minIntervalMs: 1100,
+    timeoutMs: 12000,
+    cacheTtlMs: 24 * 60 * 60 * 1000,
+    cachePrefix: 'route-map:geocode:v1:',
+    maxCacheEntries: 60
+  };
 
   var ALL_LABELS_MIN_ZOOM = 4.0;
   var MAJOR_LABELS_MIN_ZOOM = 2.2;
@@ -161,13 +185,25 @@
     return out;
   }
 
-  function formatDistance(meters) {
-    var km = Math.round(Number(meters) / 1000);
-    return String(km).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0') + '\u00A0км';
+  // Приблизительное расстояние: до 100 км — до целого км, дальше — до десятков км.
+  function formatApproxDistance(meters) {
+    var km = Number(meters) / 1000;
+    if (!isFinite(km) || km <= 0) return '';
+    var rounded = km < 100 ? Math.max(1, Math.round(km)) : Math.round(km / 10) * 10;
+    return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0') + '\u00A0км';
   }
 
-  function formatDuration(seconds) {
-    var totalMinutes = Math.max(0, Math.round(Number(seconds) / 60));
+  // Ориентировочное время: от 30 минут округляем до 5 минут, короче — до минуты.
+  function approximateDurationMinutes(seconds) {
+    var minutes = Number(seconds) / 60;
+    if (!isFinite(minutes) || minutes <= 0) return 0;
+    if (minutes >= 30) return Math.max(5, Math.round(minutes / 5) * 5);
+    return Math.max(1, Math.round(minutes));
+  }
+
+  function formatApproxDuration(seconds) {
+    var totalMinutes = approximateDurationMinutes(seconds);
+    if (!totalMinutes) return '';
     var days = Math.floor(totalMinutes / 1440);
     var hours = Math.floor((totalMinutes % 1440) / 60);
     var minutes = totalMinutes % 60;
@@ -181,9 +217,355 @@
     return minutes + '\u00A0мин';
   }
 
+  // ---------- Поиск населённых пунктов (Nominatim) ----------
+
+  var SETTLEMENT_TYPE_LABELS = {
+    city: 'город',
+    town: 'город',
+    village: 'село',
+    hamlet: 'деревня'
+  };
+
+  var geocodeMemoryCache = {};
+
+  function normalizeSearchQuery(value) {
+    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  }
+
+  function normalizeMatchText(value) {
+    return normalizeSearchQuery(value).toLowerCase().replace(/ё/g, 'е');
+  }
+
+  function cacheKeyForQuery(query) {
+    return normalizeMatchText(query);
+  }
+
+  function readGeocodeCache(queryKey) {
+    var entry = geocodeMemoryCache[queryKey];
+    if (!entry) {
+      try {
+        var raw = window.localStorage.getItem(GEOCODER.cachePrefix + queryKey);
+        if (raw) entry = JSON.parse(raw);
+      } catch (error) {
+        entry = null;
+      }
+      if (entry) geocodeMemoryCache[queryKey] = entry;
+    }
+    if (!entry || !Array.isArray(entry.items) || !isFinite(entry.time)) return null;
+    if (Date.now() - entry.time > GEOCODER.cacheTtlMs) return null;
+    return entry.items;
+  }
+
+  function writeGeocodeCache(queryKey, items) {
+    var entry = { time: Date.now(), items: items };
+    geocodeMemoryCache[queryKey] = entry;
+    try {
+      var prefix = GEOCODER.cachePrefix;
+      var keys = [];
+      for (var i = 0; i < window.localStorage.length; i += 1) {
+        var key = window.localStorage.key(i);
+        if (key && key.indexOf(prefix) === 0) keys.push(key);
+      }
+      if (keys.length >= GEOCODER.maxCacheEntries) {
+        keys.map(function (cacheKey) {
+          var raw = null;
+          try { raw = JSON.parse(window.localStorage.getItem(cacheKey) || 'null'); } catch (error) { raw = null; }
+          return { key: cacheKey, time: raw && isFinite(raw.time) ? raw.time : 0 };
+        }).sort(function (a, b) { return a.time - b.time; })
+          .slice(0, keys.length - GEOCODER.maxCacheEntries + 1)
+          .forEach(function (record) {
+            try { window.localStorage.removeItem(record.key); } catch (error) { /* ignore */ }
+          });
+      }
+      window.localStorage.setItem(prefix + queryKey, JSON.stringify(entry));
+    } catch (error) {
+      /* localStorage недоступен — остаётся кэш в памяти */
+    }
+  }
+
+  // Отсекаем нерелевантные подсказки (например, «Королёв» на запрос «Калининград»),
+  // но допускаем опечатки в окончании по общему началу слова.
+  function matchesSearchName(placeName, query) {
+    var normalizedName = normalizeMatchText(placeName);
+    var normalizedQuery = normalizeMatchText(query);
+    if (!normalizedName || !normalizedQuery) return false;
+    if (normalizedName.indexOf(normalizedQuery) !== -1) return true;
+    if (normalizedQuery.indexOf(normalizedName) !== -1) return true;
+    var prefixLength = Math.min(4, normalizedName.length, normalizedQuery.length);
+    return prefixLength >= 3 && normalizedName.slice(0, prefixLength) === normalizedQuery.slice(0, prefixLength);
+  }
+
+  // Nominatim возвращает и населённые пункты (place), и границы (boundary).
+  // Оставляем только города/сёла/деревни; улицы, магазины, реки и районы отбрасываем.
+  function nominatimResultToPlace(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var cls = raw.category || raw.class || '';
+    var type = raw.type || '';
+    var addressType = raw.addresstype || type;
+    var rank = Number(raw.place_rank) || 0;
+    var typeLabel = SETTLEMENT_TYPE_LABELS[type] || SETTLEMENT_TYPE_LABELS[addressType] || '';
+    var isSettlementPlace = cls === 'place' && Boolean(SETTLEMENT_TYPE_LABELS[type]);
+    var isSettlementBoundary = cls === 'boundary' && type === 'administrative' && Boolean(SETTLEMENT_TYPE_LABELS[addressType]) && rank >= 16;
+    if (!isSettlementPlace && !isSettlementBoundary) return null;
+
+    var lat = Number(raw.lat);
+    var lng = Number(raw.lon);
+    if (!isFinite(lat) || !isFinite(lng)) return null;
+
+    var name = raw.name || (raw.namedetails && raw.namedetails['name:ru']) || '';
+    if (!name) name = String(raw.display_name || '').split(',')[0].trim();
+    if (!name) return null;
+
+    var address = raw.address || {};
+    var state = address.state || address.region || '';
+    var county = address.county || address.district || '';
+
+    // Калининград и Калининградская область исключены из направлений на карте
+    if (normalizeMatchText(name) === 'калининград' || normalizeMatchText(state).indexOf('калининградск') !== -1) return null;
+
+    var regionParts = [];
+    if (state) regionParts.push(state);
+    var normalizedName = normalizeMatchText(name);
+    var normalizedState = normalizeMatchText(state);
+    var normalizedCounty = normalizeMatchText(county);
+    if (county && normalizedCounty !== normalizedName && normalizedCounty !== normalizedState && normalizedCounty.indexOf(normalizedName) === -1) {
+      regionParts.push(county);
+    }
+    var regionLine = regionParts.join(' · ') || 'Россия';
+
+    var id = raw.osm_type && raw.osm_id
+      ? raw.osm_type + ':' + raw.osm_id
+      : (raw.place_id ? 'place:' + raw.place_id : lat.toFixed(4) + ',' + lng.toFixed(4));
+
+    return {
+      id: String(id),
+      name: String(name),
+      regionLine: regionLine,
+      typeLabel: typeLabel || 'населённый пункт',
+      lat: lat,
+      lng: lng
+    };
+  }
+
+  function normalizeGeocoderResults(query, payload) {
+    if (!Array.isArray(payload)) return [];
+    var seenIds = {};
+    var seenGeo = {};
+    var places = [];
+    for (var i = 0; i < payload.length; i += 1) {
+      var place = nominatimResultToPlace(payload[i]);
+      if (!place) continue;
+      if (!matchesSearchName(place.name, query)) continue;
+      var geoKey = normalizeMatchText(place.name) + '|' + normalizeMatchText(place.regionLine) + '|' + place.lat.toFixed(2) + ',' + place.lng.toFixed(2);
+      if (seenIds[place.id] || seenGeo[geoKey]) continue;
+      seenIds[place.id] = true;
+      seenGeo[geoKey] = true;
+      places.push(place);
+      if (places.length >= GEOCODER.maxResults) break;
+    }
+    return places;
+  }
+
+  function buildGeocoderUrl(query) {
+    return GEOCODER.endpoint +
+      '?format=jsonv2' +
+      '&q=' + encodeURIComponent(query) +
+      '&countrycodes=' + encodeURIComponent(GEOCODER.countryCodes) +
+      '&accept-language=ru' +
+      '&addressdetails=1' +
+      '&limit=' + GEOCODER.limit +
+      '&featuretype=settlement';
+  }
+
+  function fetchGeocode(query, signal) {
+    var options = { headers: { 'Accept': 'application/json' } };
+    if (signal) options.signal = signal;
+    return fetch(buildGeocoderUrl(query), options).then(function (response) {
+      if (!response.ok) throw new Error('geocoder_http_' + response.status);
+      return response.json();
+    }).then(function (payload) {
+      return normalizeGeocoderResults(query, payload);
+    });
+  }
+
+  // ---------- Проверка географии маршрута по границе России ----------
+
+  var BORDER_CELL_DEG = 0.5;
+  var BORDER_PAD_LAT_DEG = 0.25;
+  var BORDER_PAD_LNG_DEG = 0.6;
+  var BORDER_LAT_BAND_DEG = 0.5;
+
+  function ringBBox(ring) {
+    var minX = 999;
+    var minY = 999;
+    var maxX = -999;
+    var maxY = -999;
+    for (var i = 0; i < ring.length; i += 1) {
+      var p = ring[i];
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1];
+      if (p[1] > maxY) maxY = p[1];
+    }
+    return [minX, minY, maxX, maxY];
+  }
+
+  // Индекс рёбер кольца по широтным полосам ускоряет проверку точки внутри полигона.
+  function buildRingIndex(ring) {
+    var bands = {};
+    for (var i = 1; i < ring.length; i += 1) {
+      var x1 = ring[i - 1][0], y1 = ring[i - 1][1];
+      var x2 = ring[i][0], y2 = ring[i][1];
+      if (y1 === y2) continue;
+      var startBand = Math.floor(Math.min(y1, y2) / BORDER_LAT_BAND_DEG);
+      var endBand = Math.floor(Math.max(y1, y2) / BORDER_LAT_BAND_DEG);
+      var edge = [x1, y1, x2, y2];
+      for (var b = startBand; b <= endBand; b += 1) {
+        (bands[b] || (bands[b] = [])).push(edge);
+      }
+    }
+    return bands;
+  }
+
+  function pointInRingXY(x, y, ring, bands) {
+    var inside = false;
+    if (bands) {
+      var edges = bands[Math.floor(y / BORDER_LAT_BAND_DEG)];
+      if (!edges) return false;
+      for (var e = 0; e < edges.length; e += 1) {
+        var ex1 = edges[e][0], ey1 = edges[e][1], ex2 = edges[e][2], ey2 = edges[e][3];
+        if (((ey1 > y) !== (ey2 > y)) && (x < (ex2 - ex1) * (y - ey1) / (ey2 - ey1) + ex1)) inside = !inside;
+      }
+      return inside;
+    }
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+
+  // Строит проверялку: точка внутри России + расстояние до границы для допуска
+  // у пограничных погрешностей (генерализация Natural Earth 1:50m).
+  function buildRussiaBorder(data) {
+    if (!data || !Array.isArray(data.polygons) || !data.polygons.length) return null;
+
+    var polygons = [];
+    var grid = {};
+
+    function addRingSegments(ring) {
+      for (var i = 1; i < ring.length; i += 1) {
+        var lng1 = ring[i - 1][0], lat1 = ring[i - 1][1];
+        var lng2 = ring[i][0], lat2 = ring[i][1];
+        var seg = { x1: lng1, y1: lat1, x2: lng2, y2: lat2 };
+        var ix0 = Math.floor((Math.min(lng1, lng2) - BORDER_PAD_LNG_DEG) / BORDER_CELL_DEG);
+        var ix1 = Math.floor((Math.max(lng1, lng2) + BORDER_PAD_LNG_DEG) / BORDER_CELL_DEG);
+        var iy0 = Math.floor((Math.min(lat1, lat2) - BORDER_PAD_LAT_DEG) / BORDER_CELL_DEG);
+        var iy1 = Math.floor((Math.max(lat1, lat2) + BORDER_PAD_LAT_DEG) / BORDER_CELL_DEG);
+        for (var ix = ix0; ix <= ix1; ix += 1) {
+          for (var iy = iy0; iy <= iy1; iy += 1) {
+            var key = ix + ':' + iy;
+            (grid[key] || (grid[key] = [])).push(seg);
+          }
+        }
+      }
+    }
+
+    for (var p = 0; p < data.polygons.length; p += 1) {
+      var poly = data.polygons[p];
+      if (!poly || !Array.isArray(poly.outer) || poly.outer.length < 4) continue;
+      var outer = poly.outer;
+      var holes = [];
+      if (Array.isArray(poly.holes)) {
+        for (var h = 0; h < poly.holes.length; h += 1) {
+          var holeRing = poly.holes[h];
+          if (!Array.isArray(holeRing) || holeRing.length < 4) continue;
+          holes.push({ ring: holeRing, bbox: ringBBox(holeRing), bands: buildRingIndex(holeRing) });
+          addRingSegments(holeRing);
+        }
+      }
+      addRingSegments(outer);
+      polygons.push({ outer: outer, bbox: ringBBox(outer), bands: buildRingIndex(outer), holes: holes });
+    }
+    if (!polygons.length) return null;
+
+    function contains(lng, lat) {
+      for (var i = 0; i < polygons.length; i += 1) {
+        var poly = polygons[i];
+        var bb = poly.bbox;
+        if (lng < bb[0] || lng > bb[2] || lat < bb[1] || lat > bb[3]) continue;
+        if (!pointInRingXY(lng, lat, poly.outer, poly.bands)) continue;
+        var inHole = false;
+        for (var k = 0; k < poly.holes.length; k += 1) {
+          var hole = poly.holes[k];
+          var hb = hole.bbox;
+          if (lng < hb[0] || lng > hb[2] || lat < hb[1] || lat > hb[3]) continue;
+          if (pointInRingXY(lng, lat, hole.ring, hole.bands)) {
+            inHole = true;
+            break;
+          }
+        }
+        if (!inHole) return true;
+      }
+      return false;
+    }
+
+    function distanceToBorderKm(lng, lat) {
+      var key = Math.floor(lng / BORDER_CELL_DEG) + ':' + Math.floor(lat / BORDER_CELL_DEG);
+      var segments = grid[key];
+      if (!segments || !segments.length) return Infinity;
+      var kx = 111.32 * Math.cos(lat * Math.PI / 180);
+      var ky = 110.57;
+      var best = Infinity;
+      for (var i = 0; i < segments.length; i += 1) {
+        var s = segments[i];
+        var ax = (s.x1 - lng) * kx, ay = (s.y1 - lat) * ky;
+        var bx = (s.x2 - lng) * kx, by = (s.y2 - lat) * ky;
+        var dx = bx - ax, dy = by - ay;
+        var lenSq = dx * dx + dy * dy;
+        var t = 0;
+        if (lenSq > 0) {
+          t = -(ax * dx + ay * dy) / lenSq;
+          if (t < 0) t = 0;
+          else if (t > 1) t = 1;
+        }
+        var px = ax + dx * t, py = ay + dy * t;
+        var d = px * px + py * py;
+        if (d < best) best = d;
+      }
+      return Math.sqrt(best);
+    }
+
+    // Проверяем все точки фактической геометрии маршрута. Небольшие выходы за границу
+    // в пределах допуска (погрешность генерализации) считаются допустимыми.
+    function isRouteInside(coords, toleranceKm) {
+      if (!Array.isArray(coords) || coords.length < 2) return false;
+      var tolerance = isFinite(toleranceKm) ? Number(toleranceKm) : ROUTE_BORDER_TOLERANCE_KM;
+      var validPoints = 0;
+      for (var i = 0; i < coords.length; i += 1) {
+        var c = coords[i];
+        if (!Array.isArray(c) || c.length < 2) continue;
+        var lng = Number(c[0]);
+        var lat = Number(c[1]);
+        if (!isFinite(lng) || !isFinite(lat)) continue;
+        validPoints += 1;
+        if (contains(lng, lat)) continue;
+        if (distanceToBorderKm(lng, lat) > tolerance) return false;
+      }
+      return validPoints >= 2;
+    }
+
+    return {
+      contains: contains,
+      isRouteInside: isRouteInside,
+      toleranceKm: ROUTE_BORDER_TOLERANCE_KM,
+      polygonCount: polygons.length
+    };
+  }
+
   // ---------- Инициализация карты ----------
 
-  function initMap(mapEl, root, data, basemap) {
+  function initMap(mapEl, root, data, basemap, borderData) {
     var L = window.L;
     var loadingEl = root.querySelector('[data-map-loading]');
     var panel = root.querySelector('[data-route-panel]');
@@ -191,15 +573,27 @@
     var panelRegion = root.querySelector('[data-route-region]');
     var panelText = root.querySelector('[data-route-text]');
     var panelClose = root.querySelector('[data-route-close]');
-    var formLink = root.querySelector('[data-route-form]');
+    var formLinks = Array.prototype.slice.call(root.querySelectorAll('[data-route-form]'));
     var waLink = root.querySelector('[data-route-whatsapp]');
     var routeInfo = root.querySelector('[data-route-info]');
     var routeStatus = root.querySelector('[data-route-status]');
     var routeMeta = root.querySelector('[data-route-meta]');
+    var routeDistance = root.querySelector('[data-route-distance]');
+    var routeTime = root.querySelector('[data-route-time]');
     var routeRetry = root.querySelector('[data-route-retry]');
     var overviewBtn = root.querySelector('[data-route-overview]');
     var homeBtn = root.querySelector('[data-map-home]');
     var fitBtn = root.querySelector('[data-map-fit]');
+    var searchBox = root.querySelector('[data-map-search]');
+    var searchInput = root.querySelector('[data-search-input]');
+    var searchClear = root.querySelector('[data-search-clear]');
+    var searchSubmit = root.querySelector('[data-search-submit]');
+    var searchSpinner = root.querySelector('[data-search-spinner]');
+    var searchStatus = root.querySelector('[data-search-status]');
+    var searchResults = root.querySelector('[data-search-results]');
+
+    // Проверялка географии маршрута по государственной границе России
+    var russiaBorder = buildRussiaBorder(borderData);
 
     var cities = Array.isArray(data && data.cities) ? data.cities : [];
     var origin = null;
@@ -221,7 +615,7 @@
     if (destEl) destEl.textContent = String(destinations);
     var explainEl = root.querySelector('[data-map-explain] span');
     if (explainEl) {
-      explainEl.textContent = totalSubjects + ' субъектов РФ и ' + destinations + ' направлений: Москва и Санкт-Петербург — административные центры двух субъектов каждый, а Белгород — точка отправления.';
+      explainEl.textContent = totalSubjects + ' субъектов РФ и ' + destinations + ' направлений: Москва и Санкт-Петербург — административные центры двух субъектов каждый, а Белгород — точка отправления. Через поиск можно построить маршрут до любого другого населённого пункта России.';
     }
 
     var map = L.map(mapEl, {
@@ -327,6 +721,16 @@
     var routeRequestId = 0;
     var routeAbort = null;
     var routeState = 'idle';
+    var customMarkerEntry = null;
+
+    // Состояние поиска населённых пунктов
+    var searchTimer = null;
+    var searchAbort = null;
+    var searchRequestSeq = 0;
+    var lastGeocodeAt = 0;
+    var searchPlaces = [];
+    var searchActiveIndex = -1;
+    var searchComposing = false;
 
     cities.forEach(function (city) {
       var isOrigin = Boolean(city.origin);
@@ -413,6 +817,47 @@
         }
         applyArcState(item.line, state);
       });
+    }
+
+    // ---------- Маркер населённого пункта, выбранного через поиск ----------
+
+    function removeCustomMarker() {
+      if (!customMarkerEntry) return;
+      var entry = customMarkerEntry;
+      customMarkerEntry = null;
+      map.removeLayer(entry.marker);
+      markers = markers.filter(function (item) { return item !== entry; });
+    }
+
+    function addCustomMarker(city) {
+      removeCustomMarker();
+      var icon = L.divIcon({
+        className: 'route-marker-wrap route-marker-wrap--custom',
+        html: markerHtml(city, false),
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+      var marker = L.marker([city.lat, city.lng], {
+        icon: icon,
+        keyboard: true,
+        title: city.name + ' — ' + city.region,
+        alt: city.name + ' — ' + city.region,
+        riseOnHover: true,
+        zIndexOffset: 3000
+      }).addTo(map);
+      var el = marker.getElement();
+      if (el) {
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', city.name + ' — ' + city.region + '. Выбранный населённый пункт');
+      }
+      marker.on('click', function (event) {
+        if (event && event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
+        selectCity(city);
+      });
+      city._marker = marker;
+      city._line = null;
+      customMarkerEntry = { city: city, marker: marker, line: null };
+      markers.push(customMarkerEntry);
     }
 
     // ---------- Подписи: города + русские географические названия ----------
@@ -570,16 +1015,32 @@
 
     // ---------- Панель города и маршрут ----------
 
-    function setRouteInfo(state, statusText, metaText, showRetry) {
+    function setRouteInfo(state, statusText, metrics, showRetry) {
       if (!routeInfo) return;
       routeInfo.hidden = state === 'hidden';
       routeInfo.classList.toggle('is-loading', state === 'loading');
       routeInfo.classList.toggle('is-success', state === 'success');
       routeInfo.classList.toggle('is-error', state === 'error');
       if (routeStatus) routeStatus.textContent = statusText || '';
-      if (routeMeta) {
-        routeMeta.hidden = !metaText;
-        routeMeta.textContent = metaText || '';
+
+      var distanceText = metrics && metrics.distanceText ? metrics.distanceText : '';
+      var timeText = metrics && metrics.timeText ? metrics.timeText : '';
+      if (routeMeta) routeMeta.hidden = !distanceText && !timeText;
+      if (routeDistance) {
+        routeDistance.hidden = !distanceText;
+        if (distanceText) {
+          routeDistance.innerHTML = 'Примерное расстояние: <strong>' + escapeHtml(distanceText) + '</strong>';
+        } else {
+          routeDistance.textContent = '';
+        }
+      }
+      if (routeTime) {
+        routeTime.hidden = !timeText;
+        if (timeText) {
+          routeTime.innerHTML = 'Ориентировочное время в пути: <strong>' + escapeHtml(timeText) + '</strong>';
+        } else {
+          routeTime.textContent = '';
+        }
       }
       if (routeRetry) routeRetry.hidden = !showRetry;
     }
@@ -623,37 +1084,47 @@
       if (panelTitle) panelTitle.textContent = city.name;
       if (panelRegion) panelRegion.textContent = city.region;
       if (panelText) {
-        panelText.textContent = isOrigin
-          ? 'Белгород — главная точка отправления. Организуем поездки по городу, области и междугородним направлениям по всей России. Уточнить возможность поездки можно у нашего менеджера.'
-          : 'Поездки из Белгорода ' + city.to + '. Уточнить возможность поездки можно у нашего менеджера.';
+        if (isOrigin) {
+          panelText.textContent = 'Белгород — главная точка отправления. Организуем поездки по городу, области и междугородним направлениям по всей России. Уточнить возможность поездки можно у нашего менеджера.';
+        } else if (city.custom) {
+          panelText.textContent = 'Направление из Белгорода: ' + city.name + '. Уточнить возможность поездки можно у нашего менеджера.';
+        } else {
+          panelText.textContent = 'Поездки из Белгорода ' + city.to + '. Уточнить возможность поездки можно у нашего менеджера.';
+        }
       }
 
-      if (formLink) {
-        formLink.setAttribute('href', '#lead-form');
-        formLink.setAttribute('data-route-city', city.name);
-        formLink.setAttribute('data-route-to', isOrigin ? '' : city.to);
-        formLink.setAttribute('data-route-origin', isOrigin ? '1' : '0');
-      }
+      formLinks.forEach(function (link) {
+        link.setAttribute('href', '#lead-form');
+        link.setAttribute('data-route-city', city.name);
+        link.setAttribute('data-route-to', isOrigin ? '' : (city.custom ? city.name : city.to));
+        link.setAttribute('data-route-origin', isOrigin ? '1' : '0');
+      });
 
       if (waLink) {
-        var message = isOrigin
-          ? 'Здравствуйте! Хочу уточнить возможность поездки из Белгорода.'
-          : 'Здравствуйте! Интересует поездка из Белгорода ' + city.to + '. Подскажите, пожалуйста, возможность и стоимость.';
+        var message;
+        if (isOrigin) {
+          message = 'Здравствуйте! Хочу уточнить возможность поездки из Белгорода.';
+        } else if (city.custom) {
+          message = 'Здравствуйте! Интересует поездка из Белгорода: ' + city.name + '. Подскажите, пожалуйста, возможность и стоимость.';
+        } else {
+          message = 'Здравствуйте! Интересует поездка из Белгорода ' + city.to + '. Подскажите, пожалуйста, возможность и стоимость.';
+        }
         waLink.setAttribute('href', buildWhatsAppUrl(message));
       }
 
       // Для Белгорода блок маршрута не нужен; для города он обновится в startRouting()
-      if (isOrigin) setRouteInfo('hidden', '', '', false);
+      if (isOrigin) setRouteInfo('hidden', '', null, false);
 
       panel.hidden = false;
     }
 
     function clearSelection() {
       clearRouteVisuals();
+      removeCustomMarker();
       activeCity = null;
       activeTrigger = null;
       hoverCity = null;
-      setRouteInfo('hidden', '', '', false);
+      setRouteInfo('hidden', '', null, false);
       markers.forEach(function (item) {
         var el = item.marker.getElement();
         if (el) el.classList.remove('is-active');
@@ -661,6 +1132,13 @@
       });
       root.classList.remove('is-selected');
       hidePanel();
+      // Сбрасываем выбранный город в кнопках заказа, чтобы после возврата к обзору
+      // они не подставляли в форму устаревшее направление.
+      formLinks.forEach(function (link) {
+        link.setAttribute('data-route-city', '');
+        link.setAttribute('data-route-to', '');
+        link.setAttribute('data-route-origin', '0');
+      });
       refreshArcStyles();
       updateLabels();
     }
@@ -721,15 +1199,12 @@
       setEndpointClasses(origin, true);
       setEndpointClasses(city, true);
 
-      var parts = [];
-      if (isFinite(distance) && distance > 0) parts.push(formatDistance(distance));
-      if (isFinite(duration) && duration > 0) parts.push(formatDuration(duration) + '\u00A0в пути');
-      var meta = parts.length
-        ? 'Ориентировочно: ' + parts.join(' · ') + '. Оценка OSRM, без учёта остановок и пробок.'
-        : '';
+      var distanceText = formatApproxDistance(distance);
+      var timeText = formatApproxDuration(duration);
+      var metrics = (distanceText || timeText) ? { distanceText: distanceText, timeText: timeText } : null;
 
       routeState = 'success';
-      setRouteInfo('success', 'Автомобильный маршрут по дорогам построен', meta, false);
+      setRouteInfo('success', 'Автомобильный маршрут по дорогам России построен', metrics, false);
 
       // Показываем маршрут целиком, не пряча его под панелью
       var bounds = L.latLngBounds(simplified);
@@ -739,16 +1214,23 @@
       map.fitBounds(bounds, pad);
     }
 
-    function showRouteError() {
+    function showRouteError(city, reason) {
       routeLayer.clearLayers();
       removeAllEndpointClasses();
       routeState = 'error';
-      setRouteInfo(
-        'error',
-        'Не удалось построить автомобильный маршрут по дорогам. Сервис маршрутизации временно недоступен или маршрут не найден. Уточните возможность поездки у менеджера или попробуйте позже.',
-        '',
-        true
-      );
+      var message;
+      if (reason === 'foreign') {
+        message = city && city.custom
+          ? 'Не удалось найти автомобильный маршрут по территории России до выбранного населённого пункта: все доступные варианты проходят через другие страны. Выберите другой населённый пункт или уточните возможность поездки у менеджера.'
+          : 'Не удалось найти автомобильный маршрут по территории России: все доступные варианты проходят через другие страны. Выберите другой город или уточните возможность поездки у менеджера.';
+      } else if (reason === 'unverified') {
+        message = 'Не удалось проверить, проходит ли маршрут по территории России. Попробуйте повторить построение позже или уточните возможность поездки у менеджера.';
+      } else {
+        message = city && city.custom
+          ? 'Не удалось построить автомобильный маршрут по дорогам до выбранного населённого пункта. Сервис маршрутизации временно недоступен или маршрут не найден. Попробуйте выбрать другой населённый пункт или повторить построение позже.'
+          : 'Не удалось построить автомобильный маршрут по дорогам. Сервис маршрутизации временно недоступен или маршрут не найден. Уточните возможность поездки у менеджера или попробуйте позже.';
+      }
+      setRouteInfo('error', message, null, reason !== 'foreign');
     }
 
     function startRouting(city) {
@@ -768,10 +1250,12 @@
         }
       }, ROUTING_TIMEOUT_MS);
 
+      // alternatives=true — просим OSRM вернуть запасные варианты, чтобы выбрать
+      // маршрут, проходящий по территории России, если быстрый идёт через другие страны.
       var url = ROUTING_URL +
         origin.lng + ',' + origin.lat + ';' +
         city.lng + ',' + city.lat +
-        '?overview=full&geometries=geojson&steps=false&alternatives=false';
+        '?overview=full&geometries=geojson&steps=false&alternatives=true';
 
       var options = { headers: { 'Accept': 'application/json' } };
       if (controller) options.signal = controller.signal;
@@ -789,22 +1273,51 @@
           if (!payload || payload.code !== 'Ok' || !Array.isArray(payload.routes) || !payload.routes.length) {
             throw new Error('route_not_found');
           }
-          var route = payload.routes[0];
-          var coordinates = route && route.geometry && route.geometry.coordinates;
-          if (!Array.isArray(coordinates) || coordinates.length < 2) throw new Error('empty_geometry');
+          if (!russiaBorder) throw new Error('border_unavailable');
 
-          drawRoute(city, coordinates, Number(route.distance), Number(route.duration));
+          // Проверяем каждый вариант по фактической геометрии: маршрут должен проходить
+          // по территории России (допускаются лишь небольшие пограничные погрешности).
+          var selected = null;
+          var hadForeign = false;
+          for (var r = 0; r < payload.routes.length; r += 1) {
+            var candidate = payload.routes[r];
+            var candidateCoords = candidate && candidate.geometry && candidate.geometry.coordinates;
+            if (!Array.isArray(candidateCoords) || candidateCoords.length < 2) continue;
+            if (!russiaBorder.isRouteInside(candidateCoords)) {
+              hadForeign = true;
+              continue;
+            }
+            var candidateDistance = Number(candidate.distance);
+            var candidateDuration = Number(candidate.duration);
+            if (!isFinite(candidateDistance) || !isFinite(candidateDuration) || candidateDistance <= 0 || candidateDuration <= 0) continue;
+            if (!selected || candidateDuration < selected.duration || (candidateDuration === selected.duration && candidateDistance < selected.distance)) {
+              selected = { coordinates: candidateCoords, distance: candidateDistance, duration: candidateDuration };
+            }
+          }
+          if (!selected) {
+            throw new Error(hadForeign ? 'route_foreign' : 'route_not_found');
+          }
+
+          drawRoute(city, selected.coordinates, selected.distance, selected.duration);
         })
-        .catch(function () {
+        .catch(function (error) {
           window.clearTimeout(timeoutId);
           if (requestId !== routeRequestId) return; // отменённый предыдущий запрос — не показываем ошибку
           if (routeAbort === controller) routeAbort = null;
-          showRouteError();
+          var code = error && error.message;
+          var reason = code === 'route_foreign' ? 'foreign' : (code === 'border_unavailable' ? 'unverified' : 'unavailable');
+          showRouteError(city, reason);
         });
     }
 
     function selectCity(city) {
       if (!city) return;
+
+      // При выборе города на карте прячем открытые результаты поиска
+      if (!city.custom && searchResults && !searchResults.hidden) {
+        hideSearchResults();
+        if (searchStatus && !searchStatus.classList.contains('is-error')) setSearchStatus('idle', '');
+      }
 
       if (activeCity === city) {
         if (!city.origin && routeState === 'error') {
@@ -819,6 +1332,13 @@
 
       // Сбрасываем предыдущий маршрут и активные классы
       clearRouteVisuals();
+      // Населенный пункт из поиска получает собственный маркер на карте;
+      // при выборе города из списка административных центров его убираем.
+      if (city.custom) {
+        addCustomMarker(city);
+      } else {
+        removeCustomMarker();
+      }
       activeCity = city;
       hoverCity = null;
       activeTrigger = city._marker.getElement();
@@ -843,7 +1363,7 @@
       if (!isOrigin) {
         startRouting(city);
       } else {
-        setRouteInfo('hidden', '', '', false);
+        setRouteInfo('hidden', '', null, false);
       }
 
       // На смартфонах подсказка находится под картой — прокручиваем к ней,
@@ -857,6 +1377,307 @@
         }, 80);
       }
     }
+
+    // ---------- Поиск населённых пунктов ----------
+
+    function updateSearchClear() {
+      if (searchClear) searchClear.hidden = !searchInput || !normalizeSearchQuery(searchInput.value);
+    }
+
+    function setSearchLoading(isLoading) {
+      if (searchSpinner) searchSpinner.hidden = !isLoading;
+      if (searchInput) searchInput.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+      if (searchBox) searchBox.classList.toggle('is-loading', Boolean(isLoading));
+    }
+
+    function setSearchStatus(kind, text) {
+      if (!searchStatus) return;
+      searchStatus.hidden = !text;
+      searchStatus.textContent = text || '';
+      searchStatus.classList.toggle('is-error', kind === 'error');
+    }
+
+    function hideSearchResults() {
+      searchPlaces = [];
+      searchActiveIndex = -1;
+      if (searchResults) {
+        searchResults.hidden = true;
+        if (searchResults.replaceChildren) searchResults.replaceChildren();
+        else searchResults.innerHTML = '';
+      }
+      if (searchInput) {
+        searchInput.setAttribute('aria-expanded', 'false');
+        searchInput.removeAttribute('aria-activedescendant');
+      }
+    }
+
+    function setSearchActive(index) {
+      if (!searchPlaces.length) {
+        searchActiveIndex = -1;
+        return;
+      }
+      if (index < 0) searchActiveIndex = searchPlaces.length - 1;
+      else if (index >= searchPlaces.length) searchActiveIndex = 0;
+      else searchActiveIndex = index;
+      if (!searchResults) return;
+      var options = searchResults.querySelectorAll('.route-search__option');
+      Array.prototype.forEach.call(options, function (option, idx) {
+        var active = idx === searchActiveIndex;
+        option.classList.toggle('is-active', active);
+        option.setAttribute('aria-selected', active ? 'true' : 'false');
+        if (active) {
+          if (searchInput) searchInput.setAttribute('aria-activedescendant', option.id);
+          if (typeof option.scrollIntoView === 'function') {
+            try { option.scrollIntoView({ block: 'nearest' }); } catch (error) { /* ignore */ }
+          }
+        }
+      });
+    }
+
+    function abortSearchRequest() {
+      searchRequestSeq += 1;
+      if (searchAbort) {
+        try { searchAbort.abort(); } catch (error) { /* ignore */ }
+        searchAbort = null;
+      }
+    }
+
+    function showSearchResults(query, items) {
+      hideSearchResults();
+      if (!searchResults) return;
+      searchPlaces = items;
+      if (!items.length) {
+        setSearchStatus('empty', 'По запросу «' + query + '» ничего не найдено. Попробуйте изменить название или проверить написание.');
+        return;
+      }
+      items.forEach(function (place, index) {
+        var option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'route-search__option';
+        option.id = 'route-search-option-' + index;
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', 'false');
+        option.setAttribute('tabindex', '-1');
+        option.setAttribute('data-search-index', String(index));
+        option.innerHTML = '<span class="route-search__option-pin" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-pin"></use></svg></span>' +
+          '<span class="route-search__option-text"><strong class="route-search__option-name">' + escapeHtml(place.name) + '</strong><span class="route-search__option-region">' + escapeHtml(place.regionLine) + '</span></span>' +
+          '<span class="route-search__option-type">' + escapeHtml(place.typeLabel) + '</span>';
+        option.addEventListener('click', function () { chooseSearchPlace(place); });
+        searchResults.appendChild(option);
+      });
+      searchResults.hidden = false;
+      if (searchInput) searchInput.setAttribute('aria-expanded', 'true');
+      setSearchStatus('results', items.length > 1
+        ? 'Найдено несколько населённых пунктов — выберите подходящий.'
+        : 'Найден 1 населённый пункт — нажмите, чтобы построить маршрут.');
+    }
+
+    function chooseSearchPlace(place) {
+      if (!place) return;
+      window.clearTimeout(searchTimer);
+      searchTimer = null;
+      abortSearchRequest();
+      setSearchLoading(false);
+      hideSearchResults();
+      setSearchStatus('idle', '');
+      if (searchInput) searchInput.value = place.name;
+      updateSearchClear();
+
+      // Если выбран сам Белгород — показываем точку отправления без маршрута
+      if (normalizeMatchText(place.name) === normalizeMatchText(origin.name) && Math.abs(place.lat - origin.lat) < 0.5 && Math.abs(place.lng - origin.lng) < 0.5) {
+        selectCity(origin);
+        return;
+      }
+
+      selectCity({
+        name: place.name,
+        to: place.name,
+        region: place.regionLine,
+        lat: place.lat,
+        lng: place.lng,
+        origin: false,
+        major: false,
+        custom: true
+      });
+    }
+
+    function runSearch(query, queryKey) {
+      var seq = searchRequestSeq;
+      lastGeocodeAt = Date.now();
+      var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      searchAbort = controller;
+      var timeoutId = window.setTimeout(function () {
+        if (controller) {
+          try { controller.abort(); } catch (error) { /* ignore */ }
+        }
+      }, GEOCODER.timeoutMs);
+
+      setSearchLoading(true);
+      setSearchStatus('hint', 'Ищем населённые пункты…');
+
+      fetchGeocode(query, controller ? controller.signal : undefined)
+        .then(function (items) {
+          window.clearTimeout(timeoutId);
+          if (seq !== searchRequestSeq) return;
+          searchAbort = null;
+          writeGeocodeCache(queryKey, items);
+          setSearchLoading(false);
+          if (searchInput && cacheKeyForQuery(searchInput.value) === queryKey) {
+            showSearchResults(query, items);
+          }
+        })
+        .catch(function () {
+          window.clearTimeout(timeoutId);
+          if (seq !== searchRequestSeq) return;
+          searchAbort = null;
+          setSearchLoading(false);
+          hideSearchResults();
+          setSearchStatus('error', 'Не удалось выполнить поиск населённых пунктов. Проверьте подключение к интернету и попробуйте ещё раз.');
+        });
+    }
+
+    function scheduleSearch(immediate) {
+      if (!searchInput) return;
+      var query = normalizeSearchQuery(searchInput.value);
+      updateSearchClear();
+      window.clearTimeout(searchTimer);
+      searchTimer = null;
+      abortSearchRequest();
+      setSearchLoading(false);
+
+      if (!query) {
+        hideSearchResults();
+        setSearchStatus('idle', '');
+        return;
+      }
+
+      if (query.length < GEOCODER.minQueryLength) {
+        hideSearchResults();
+        setSearchStatus('hint', 'Введите минимум ' + GEOCODER.minQueryLength + ' символа названия — например, «Орёл» или «Губкин».');
+        return;
+      }
+
+      var queryKey = cacheKeyForQuery(query);
+      var cached = readGeocodeCache(queryKey);
+      if (cached) {
+        hideSearchResults();
+        showSearchResults(query, cached);
+        return;
+      }
+
+      hideSearchResults();
+      setSearchLoading(true);
+      setSearchStatus('hint', 'Ищем населённые пункты…');
+
+      var delay = immediate ? 0 : GEOCODER.debounceMs;
+      var wait = Math.max(delay, lastGeocodeAt + GEOCODER.minIntervalMs - Date.now());
+
+      searchTimer = window.setTimeout(function () {
+        searchTimer = null;
+        if (!searchInput || cacheKeyForQuery(searchInput.value) !== queryKey) return;
+        var fresh = readGeocodeCache(queryKey);
+        if (fresh) {
+          setSearchLoading(false);
+          showSearchResults(query, fresh);
+          return;
+        }
+        runSearch(query, queryKey);
+      }, Math.max(0, wait));
+    }
+
+    function clearSearchInput() {
+      window.clearTimeout(searchTimer);
+      searchTimer = null;
+      abortSearchRequest();
+      setSearchLoading(false);
+      hideSearchResults();
+      setSearchStatus('idle', '');
+      if (searchInput) searchInput.value = '';
+      updateSearchClear();
+    }
+
+    function initSearch() {
+      if (!searchBox || !searchInput || !searchResults) return;
+
+      searchInput.addEventListener('input', function () {
+        if (searchComposing) return;
+        scheduleSearch(false);
+      });
+
+      searchInput.addEventListener('compositionstart', function () { searchComposing = true; });
+      searchInput.addEventListener('compositionend', function () {
+        searchComposing = false;
+        scheduleSearch(false);
+      });
+
+      searchInput.addEventListener('keydown', function (event) {
+        if (event.isComposing || searchComposing) return;
+        if (event.key === 'ArrowDown') {
+          if (searchPlaces.length) {
+            event.preventDefault();
+            setSearchActive(searchActiveIndex + 1);
+          }
+        } else if (event.key === 'ArrowUp') {
+          if (searchPlaces.length) {
+            event.preventDefault();
+            setSearchActive(searchActiveIndex - 1);
+          }
+        } else if (event.key === 'Enter') {
+          event.preventDefault();
+          if (searchPlaces.length) {
+            if (searchActiveIndex >= 0) {
+              chooseSearchPlace(searchPlaces[searchActiveIndex]);
+            } else if (searchPlaces.length === 1) {
+              chooseSearchPlace(searchPlaces[0]);
+            } else {
+              setSearchActive(0);
+            }
+          } else {
+            scheduleSearch(true);
+          }
+        } else if (event.key === 'Escape') {
+          if (searchPlaces.length || (searchResults && !searchResults.hidden)) {
+            event.preventDefault();
+            event.stopPropagation();
+            hideSearchResults();
+            setSearchStatus('idle', '');
+          } else if (searchInput.value) {
+            event.preventDefault();
+            event.stopPropagation();
+            clearSearchInput();
+          }
+        }
+      });
+
+      if (searchSubmit) {
+        searchSubmit.addEventListener('click', function () {
+          scheduleSearch(true);
+          searchInput.focus();
+        });
+      }
+
+      if (searchClear) {
+        searchClear.addEventListener('click', function () {
+          var wasCustom = Boolean(activeCity && activeCity.custom);
+          clearSearchInput();
+          if (wasCustom) {
+            clearSelection();
+            fitRussia(true);
+          }
+          searchInput.focus();
+        });
+      }
+
+      // Клик вне поиска закрывает выпадающий список результатов
+      document.addEventListener('click', function (event) {
+        if (!searchBox.contains(event.target) && searchResults && !searchResults.hidden) {
+          hideSearchResults();
+          if (searchStatus && !searchStatus.classList.contains('is-error')) setSearchStatus('idle', '');
+        }
+      });
+    }
+
+    initSearch();
 
     // ---------- Кнопки управления ----------
 
@@ -880,12 +1701,14 @@
     }
 
     function goToOverview() {
+      clearSearchInput();
       clearSelection();
       fitRussia(true);
     }
 
     if (homeBtn) {
       homeBtn.addEventListener('click', function () {
+        clearSearchInput();
         clearSelection();
         var target = [origin.lat, origin.lng];
         if (prefersReducedMotion()) {
@@ -908,7 +1731,9 @@
     if (panelClose) {
       panelClose.addEventListener('click', function () {
         var trigger = activeTrigger;
+        var wasCustom = Boolean(activeCity && activeCity.custom);
         clearSelection();
+        if (wasCustom) clearSearchInput();
         if (trigger && document.contains(trigger)) {
           try { trigger.focus({ preventScroll: true }); } catch (error) { trigger.focus(); }
         }
@@ -918,7 +1743,9 @@
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape' && panel && !panel.hidden) {
         var trigger = activeTrigger;
+        var wasCustom = Boolean(activeCity && activeCity.custom);
         clearSelection();
+        if (wasCustom) clearSearchInput();
         if (trigger && document.contains(trigger)) {
           try { trigger.focus({ preventScroll: true }); } catch (error) { trigger.focus(); }
         }
@@ -926,23 +1753,29 @@
     });
 
     map.on('click', function () {
-      if (activeCity) clearSelection();
+      if (activeCity) {
+        var wasCustom = Boolean(activeCity.custom);
+        clearSelection();
+        if (wasCustom) clearSearchInput();
+      }
     });
 
-    // «Уточнить поездку»: подставляем город в быструю форму и даём main.js плавно прокрутить к #lead-form
-    if (formLink) {
-      formLink.addEventListener('click', function () {
-        var isOrigin = formLink.getAttribute('data-route-origin') === '1';
-        var cityName = formLink.getAttribute('data-route-city') || '';
+    // «Уточнить поездку» / «Заказать поездку»: подставляем выбранный город в существующую
+    // форму заявки (на контактах — быстрая форма #quick-to, на главной — #lead-to)
+    // и даём main.js плавно прокрутить к #lead-form.
+    formLinks.forEach(function (link) {
+      link.addEventListener('click', function () {
+        var isOrigin = link.getAttribute('data-route-origin') === '1';
+        var cityName = link.getAttribute('data-route-city') || '';
         if (isOrigin || !cityName) return;
 
-        var toInput = document.getElementById('quick-to');
+        var toInput = document.getElementById('quick-to') || document.getElementById('lead-to');
         if (toInput) {
           toInput.value = cityName;
           toInput.dispatchEvent(new Event('input', { bubbles: true }));
         }
 
-        var commentInput = document.getElementById('quick-comment');
+        var commentInput = document.getElementById('quick-comment') || document.getElementById('lead-comment');
         if (commentInput) {
           var existing = commentInput.value.trim();
           if (!existing || existing.indexOf('Интересует направление:') === 0) {
@@ -951,7 +1784,7 @@
           }
         }
       });
-    }
+    });
 
     map.on('zoomend moveend', updateLabels);
 
@@ -980,6 +1813,75 @@
     });
   }
 
+  // ---------- Ленивая загрузка Leaflet для карты ниже первого экрана ----------
+
+  var leafletLoaderPromise = null;
+
+  // На странице контактов Leaflet подключён статически, а на главной карта находится
+  // ниже первого экрана, поэтому библиотека и данные загружаются при приближении к секции.
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve();
+    if (leafletLoaderPromise) return leafletLoaderPromise;
+
+    leafletLoaderPromise = new Promise(function (resolve, reject) {
+      var cssHref = 'assets/vendor/leaflet/leaflet.css';
+      var jsSrc = 'assets/vendor/leaflet/leaflet.js';
+
+      var link = document.querySelector('link[data-leaflet-loader]');
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = cssHref;
+        link.setAttribute('data-leaflet-loader', 'css');
+        document.head.appendChild(link);
+      }
+
+      var script = document.querySelector('script[data-leaflet-loader]');
+      var jsDone = false;
+      var cssDone = false;
+      var failed = false;
+
+      function maybeResolve() {
+        if (!failed && jsDone && cssDone) resolve();
+      }
+
+      if (window.L) {
+        jsDone = true;
+      } else if (script) {
+        script.addEventListener('load', function () { jsDone = true; maybeResolve(); });
+        script.addEventListener('error', function () { failed = true; reject(new Error('leaflet_load_failed')); });
+        if (script.getAttribute('data-loaded') === '1') jsDone = true;
+      } else {
+        script = document.createElement('script');
+        script.src = jsSrc;
+        script.async = true;
+        script.setAttribute('data-leaflet-loader', 'js');
+        script.addEventListener('load', function () {
+          script.setAttribute('data-loaded', '1');
+          jsDone = true;
+          maybeResolve();
+        });
+        script.addEventListener('error', function () { failed = true; reject(new Error('leaflet_load_failed')); });
+        document.head.appendChild(script);
+      }
+
+      if (link.getAttribute('data-loaded') === '1' || link.sheet) {
+        cssDone = true;
+      } else {
+        link.addEventListener('load', function () {
+          link.setAttribute('data-loaded', '1');
+          cssDone = true;
+          maybeResolve();
+        });
+        link.addEventListener('error', function () { failed = true; reject(new Error('leaflet_css_failed')); });
+      }
+
+      maybeResolve();
+    });
+
+    return leafletLoaderPromise;
+  }
+
   function boot() {
     var mapEl = document.getElementById('route-map');
     if (!mapEl) return;
@@ -987,22 +1889,63 @@
     var root = mapEl.closest ? mapEl.closest('[data-route-map]') : null;
     if (!root) root = mapEl.parentNode;
     var loadingEl = root.querySelector ? root.querySelector('[data-map-loading]') : null;
+    var isLazy = Boolean(root.hasAttribute && root.hasAttribute('data-map-lazy'));
+    var started = false;
 
-    if (typeof window.L === 'undefined') {
-      showLoadError(root, loadingEl, 'Не удалось загрузить библиотеку карты. Обновите страницу и попробуйте снова.');
-      return;
+    function start() {
+      if (started) return;
+      started = true;
+
+      var leafletReady;
+      if (window.L) {
+        leafletReady = Promise.resolve();
+      } else if (isLazy) {
+        leafletReady = loadLeaflet();
+      } else {
+        leafletReady = Promise.reject(new Error('leaflet_not_loaded'));
+      }
+
+      leafletReady
+        .then(function () {
+          if (typeof window.L === 'undefined') throw new Error('leaflet_not_loaded');
+          return Promise.all([
+            fetchJson(ROUTES_URL),
+            fetchJson(BASEMAP_URL).catch(function () { return null; }),
+            fetchJson(RUSSIA_BORDER_URL).catch(function () { return null; })
+          ]);
+        })
+        .then(function (results) {
+          initMap(mapEl, root, results[0], results[1], results[2]);
+          mapEl.setAttribute('data-map-ready', '1');
+        })
+        .catch(function (error) {
+          var code = error && error.message;
+          var isLeafletError = code === 'leaflet_not_loaded' || code === 'leaflet_load_failed' || code === 'leaflet_css_failed';
+          showLoadError(
+            root,
+            loadingEl,
+            isLeafletError
+              ? 'Не удалось загрузить библиотеку карты. Обновите страницу и попробуйте снова.'
+              : 'Не удалось загрузить карту направлений. Обновите страницу или напишите нам в WhatsApp — подскажем маршрут.'
+          );
+        });
     }
 
-    Promise.all([
-      fetchJson(ROUTES_URL),
-      fetchJson(BASEMAP_URL).catch(function () { return null; })
-    ])
-      .then(function (results) {
-        initMap(mapEl, root, results[0], results[1]);
-      })
-      .catch(function () {
-        showLoadError(root, loadingEl, 'Не удалось загрузить карту направлений. Обновите страницу или напишите нам в WhatsApp — подскажем маршрут.');
-      });
+    if (isLazy && 'IntersectionObserver' in window) {
+      // Инициализируем карту заранее — за 600px до попадания секции в экран,
+      // чтобы к моменту просмотра она уже была готова.
+      var lazyObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            lazyObserver.disconnect();
+            start();
+          }
+        });
+      }, { rootMargin: '600px 0px' });
+      lazyObserver.observe(mapEl);
+    } else {
+      start();
+    }
   }
 
   if (document.readyState === 'loading') {

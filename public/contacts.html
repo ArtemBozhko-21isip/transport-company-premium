@@ -196,7 +196,22 @@
           </div>
         </div>
 
-        <p class="route-map__explain" data-map-explain><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-info"></use></svg><span>88 субъектов РФ и 85 направлений: Москва и Санкт-Петербург — административные центры двух субъектов каждый, а Белгород — точка отправления.</span></p>
+        <div class="route-map__search" data-map-search>
+          <div class="route-search" role="search" aria-label="Поиск города или населённого пункта России">
+            <label class="sr-only" for="route-search-input">Город или населённый пункт России</label>
+            <div class="route-search__field">
+              <svg class="icon route-search__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-3.6-3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <input class="route-search__input" id="route-search-input" type="search" name="route-search" placeholder="Например: Старый Оскол, Губкин, Воронеж" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="route-search-results" data-search-input>
+              <span class="route-search__spinner" data-search-spinner hidden aria-hidden="true"></span>
+              <button class="route-search__clear" type="button" aria-label="Очистить поиск" title="Очистить поиск" data-search-clear hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg></button>
+            </div>
+            <button class="btn btn--gold btn--sm route-search__submit" type="button" data-search-submit>Найти</button>
+          </div>
+          <p class="route-search__status" data-search-status role="status" aria-live="polite" hidden></p>
+          <div class="route-search__results" id="route-search-results" role="listbox" aria-label="Населённые пункты России" data-search-results hidden></div>
+        </div>
+
+        <p class="route-map__explain" data-map-explain><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-info"></use></svg><span>88 субъектов РФ и 85 направлений: Москва и Санкт-Петербург — административные центры двух субъектов каждый, а Белгород — точка отправления. Через поиск можно построить маршрут до любого другого населённого пункта России.</span></p>
 
         <div class="route-map__canvas-wrap">
           <div class="route-map__canvas" id="route-map" role="application" aria-label="Интерактивная карта России: направления пассажирских перевозок из Белгорода"></div>
@@ -210,7 +225,11 @@
             <p class="route-panel__text" data-route-text>Нажмите на маркер города, чтобы уточнить возможность поездки.</p>
             <div class="route-panel__route" data-route-info hidden>
               <p class="route-panel__status" data-route-status aria-live="polite"></p>
-              <p class="route-panel__meta" data-route-meta hidden></p>
+              <div class="route-panel__meta" data-route-meta hidden>
+                <p class="route-panel__metric" data-route-distance></p>
+                <p class="route-panel__metric" data-route-time></p>
+                <p class="route-panel__approx">Расстояние и время указаны ориентировочно и могут изменяться в зависимости от выбранного маршрута, дорожной обстановки и условий поездки.</p>
+              </div>
               <button class="route-panel__retry" type="button" data-route-retry hidden>Повторить построение маршрута</button>
             </div>
             <div class="route-panel__actions">
@@ -228,11 +247,11 @@
             <span class="route-map__legend-item"><span class="route-map__legend-route" aria-hidden="true"></span>Автомобильный маршрут</span>
             <span class="route-map__legend-item"><span class="route-map__legend-city" aria-hidden="true"></span>Административные центры</span>
           </div>
-          <div class="route-map__attribution">Карта: <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet</a> · Геоданные: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a> · Маршруты: <a href="https://project-osrm.org/" target="_blank" rel="noopener noreferrer">OSRM</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></div>
+          <div class="route-map__attribution">Карта: <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet</a> · Геоданные: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a> · Маршруты: <a href="https://project-osrm.org/" target="_blank" rel="noopener noreferrer">OSRM</a>, поиск городов: <a href="https://nominatim.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Nominatim</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></div>
         </div>
       </div>
 
-      <p class="route-map__caption reveal">На карте представлены возможные направления поездок. Доступность конкретного маршрута уточняйте при оформлении заявки.</p>
+      <p class="route-map__caption reveal">На карте представлены административные центры и возможные направления поездок; через поиск можно найти любой другой населённый пункт России и построить до него автомобильный маршрут. Доступность конкретной поездки уточняйте при оформлении заявки.</p>
       <noscript><p class="route-map__caption">Для интерактивной карты включите JavaScript. Возможность поездки в любой город России уточняйте по телефону или в WhatsApp.</p></noscript>
     </div>
   </div>

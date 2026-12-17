@@ -4716,6 +4716,121 @@ body.nav-open .floating-contacts {
 }
 
 /* --------------------------------------------------------------------------
+   22.3. Карта направлений на главной странице
+   -------------------------------------------------------------------------- */
+
+.section--home-map {
+  position: relative;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.section--home-map::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(212, 175, 55, 0.08), transparent 46%),
+    linear-gradient(180deg, rgba(18, 21, 26, 0.72) 0%, rgba(11, 13, 16, 0) 26%, rgba(11, 13, 16, 0) 74%, rgba(18, 21, 26, 0.55) 100%);
+  pointer-events: none;
+}
+
+.section--home-map .container {
+  position: relative;
+  z-index: 1;
+}
+
+.home-map__widget {
+  position: relative;
+}
+
+.route-map--home {
+  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.42);
+}
+
+.route-map--home .route-map__canvas {
+  height: clamp(540px, 54vw, 720px);
+  min-height: 520px;
+}
+
+.route-map-cta {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 36px;
+  margin-top: 24px;
+  padding: clamp(22px, 2.6vw, 32px) clamp(22px, 3vw, 36px);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 0% 0%, rgba(212, 175, 55, 0.16), transparent 46%),
+    linear-gradient(120deg, #171C23 0%, #12151A 62%, #0F1216 100%);
+  overflow: hidden;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.28);
+}
+
+.route-map-cta::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 180px;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0), rgba(212, 175, 55, 0.07));
+  pointer-events: none;
+}
+
+.route-map-cta__content {
+  position: relative;
+  z-index: 1;
+  max-width: 660px;
+}
+
+.route-map-cta__title {
+  margin-bottom: 8px;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(1.5rem, 2.4vw, 2.1rem);
+  line-height: 1.15;
+}
+
+.route-map-cta__text {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.68;
+}
+
+.route-map-cta__btn {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+@media (max-width: 767px) {
+  .route-map--home {
+    border-radius: 20px;
+  }
+
+  .route-map--home .route-map__canvas {
+    height: 460px;
+    min-height: 460px;
+  }
+
+  .route-map-cta {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 22px 20px;
+    border-radius: 18px;
+  }
+
+  .route-map-cta__btn {
+    width: 100%;
+  }
+}
+
+/* --------------------------------------------------------------------------
    23. Мобильная панель быстрой связи
    -------------------------------------------------------------------------- */
 
