@@ -1045,51 +1045,6 @@ button {
   color: var(--green-soft);
 }
 
-.hero__classes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-  margin-top: 26px;
-}
-
-.hero__classes-label {
-  color: var(--muted-2);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-
-.hero__classes-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.hero__classes-list a {
-  display: inline-flex;
-  padding: 6px 12px;
-  border: 1px solid rgba(212, 175, 55, 0.22);
-  border-radius: 100px;
-  background: rgba(11, 13, 16, 0.42);
-  color: #E4D9B9;
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: 0.06em;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  transition: border-color 0.3s var(--ease), background 0.3s var(--ease), color 0.3s var(--ease), transform 0.3s var(--ease);
-}
-
-.hero__classes-list a:hover {
-  border-color: rgba(212, 175, 55, 0.7);
-  background: rgba(212, 175, 55, 0.14);
-  color: var(--gold-hover);
-  transform: translateY(-1px);
-}
-
 .hero__stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, auto));
@@ -1187,7 +1142,6 @@ button {
 .hero-anim--2 { animation-delay: 0.27s; }
 .hero-anim--3 { animation-delay: 0.42s; }
 .hero-anim--4 { animation-delay: 0.56s; }
-.hero-anim--5 { animation-delay: 0.68s; }
 .hero-anim--6 { animation-delay: 0.82s; }
 
 @keyframes heroIn {
@@ -5480,22 +5434,6 @@ body.nav-open .floating-contacts {
     min-height: 56px;
     padding: 16px 22px;
     font-size: 11.5px;
-  }
-
-  .hero__classes {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 22px;
-  }
-
-  .hero__classes-list {
-    gap: 6px;
-  }
-
-  .hero__classes-list a {
-    padding: 5px 10px;
-    font-size: 10px;
   }
 
   .hero__stats {
