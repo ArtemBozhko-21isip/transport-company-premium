@@ -1120,6 +1120,11 @@
       });
 
       field.addEventListener('blur', function () {
+        // После успешной отправки форма очищается, а фокус переходит на панель
+        // успеха — blur очищенного поля не должен снова показывать ошибку.
+        var successPanel = $('[data-form-success]', form);
+        if (form.dataset.submitting === 'true' || (successPanel && !successPanel.hidden)) return;
+
         if (field.name === 'phone' && field.value) {
           field.value = formatPhoneInput(field.value);
         }
