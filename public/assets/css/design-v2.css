@@ -1,0 +1,837 @@
+/* ==========================================================================
+   ДИЗАЙН V2 — «Яркий современный дизайн»
+   --------------------------------------------------------------------------
+   Оверрайд-стили, подключаемые ПОСЛЕ style.css (и route-map.css) на всех
+   страницах сайта. Задача — выполнить пожелание клиента:
+     • крупнее шрифт и выразительнее заголовки;
+     • ярче акценты и контрастнее текст на тёмном фоне;
+     • заметнее CTA-кнопки;
+     • чёткая визуальная иерархия, при этом профессиональный вид.
+
+   Палитра: тёплый «золото-оранжевый» акцент (#F0A50A) + оранжевый
+   контрастный акцент (#FF6B35) на глубоком графитовом фоне (#0A0C0E).
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Палитра и контраст
+   -------------------------------------------------------------------------- */
+:root {
+  --bg: #0A0C0E;
+  --bg-2: #13171D;
+  --bg-3: #0E1116;
+  --surface: #1C2128;
+  --surface-2: #161A20;
+  --surface-3: #101419;
+
+  --gold: #F0A50A;
+  --gold-hover: #FFB833;
+  --gold-light: #FFC24D;
+  --gold-deep: #C98200;
+  --gold-line: rgba(240, 165, 10, 0.26);
+  --gold-line-strong: rgba(240, 165, 10, 0.46);
+  --gold-soft: rgba(240, 165, 10, 0.1);
+
+  --accent: #FF6B35;
+  --accent-hover: #FF8550;
+
+  --text: #FAFAFA;
+  --muted: #C0C8D8;
+  --muted-2: #8E96AA;
+}
+
+html {
+  scrollbar-color: rgba(240, 165, 10, 0.5) var(--bg);
+}
+
+body {
+  font-size: 19px;
+  line-height: 1.65;
+  letter-spacing: 0.002em;
+}
+
+/* --------------------------------------------------------------------------
+   2. Шапка и навигация
+   -------------------------------------------------------------------------- */
+@media (min-width: 981px) {
+  .main-nav__link {
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    color: rgba(250, 250, 250, 0.86);
+    white-space: nowrap;
+  }
+}
+
+/* На средних десктопах меню чуть компактнее, чтобы шапка не переполнялась */
+@media (min-width: 981px) and (max-width: 1360px) {
+  .main-nav__link {
+    font-size: 13px;
+    letter-spacing: 0.06em;
+  }
+}
+
+@media (min-width: 981px) and (max-width: 1060px) {
+  .main-nav__link {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+}
+
+.header__phone {
+  font-size: 16.5px;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+   3. Hero (главный экран)
+   -------------------------------------------------------------------------- */
+.eyebrow {
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  margin-bottom: 24px;
+  color: var(--accent);
+}
+
+.eyebrow::before {
+  background: linear-gradient(90deg, rgba(255, 107, 53, 0.15), var(--accent));
+}
+
+.section-head--center .eyebrow::after {
+  background: linear-gradient(90deg, var(--accent), rgba(255, 107, 53, 0.15));
+}
+
+/* Ширина контента и отступы подобраны так, чтобы при 1440×900 hero
+   целиком помещался в первый экран (CTA и цифры видны без прокрутки). */
+.hero__content {
+  max-width: 1120px;
+  padding-top: clamp(8px, 1.8vh, 20px);
+}
+
+.hero__title {
+  font-size: clamp(2.6rem, 6vw, 5.5rem);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  margin-top: 14px;
+  margin-bottom: 0;
+  max-width: 1120px;
+}
+
+.hero__title em {
+  color: #FFC24D;
+  text-shadow: 0 0 42px rgba(255, 107, 53, 0.3);
+}
+
+.hero__lead {
+  max-width: 780px;
+  margin-top: 16px;
+  font-size: clamp(1.15rem, 1.45vw, 1.4rem);
+  line-height: 1.8;
+  color: #D0D8E8;
+}
+
+.hero__actions {
+  margin-top: 20px;
+}
+
+.hero__stats {
+  margin-top: 14px;
+  padding-top: 14px;
+}
+
+.hero-stat strong {
+  font-size: clamp(2.4rem, 3.6vw, 3.5rem);
+  font-weight: 600;
+}
+
+.hero-stat--geo strong {
+  font-size: clamp(1.6rem, 2.5vw, 2.3rem);
+}
+
+.hero-stat span {
+  max-width: 190px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #D2D8E4;
+}
+
+.hero__scroll {
+  font-size: 11px;
+  color: rgba(250, 250, 250, 0.62);
+}
+
+.strip__item {
+  font-size: 12.5px;
+  letter-spacing: 0.15em;
+  color: #C8CEDC;
+}
+
+/* --------------------------------------------------------------------------
+   4. Заголовки секций и лид-текст
+   -------------------------------------------------------------------------- */
+.section-title {
+  font-size: clamp(2.3rem, 4.5vw, 4.5rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.section-lead {
+  max-width: 680px;
+  margin-top: 28px;
+  font-size: clamp(1.05rem, 1.4vw, 1.35rem);
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.section-note {
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--muted-2);
+}
+
+.lead-info .section-title,
+.lead-layout--quick .lead-info .section-title {
+  font-size: clamp(2.3rem, 3.8vw, 3.7rem);
+}
+
+.cta-band__title {
+  font-size: clamp(2.3rem, 4vw, 4rem);
+  font-weight: 600;
+  line-height: 1.08;
+}
+
+.cta-band__text {
+  font-size: 16.5px;
+  line-height: 1.8;
+  color: #D2D8E2;
+}
+
+.reviews__title {
+  font-size: clamp(2.2rem, 3.1vw, 3.4rem);
+  font-weight: 600;
+}
+
+.reviews__text {
+  font-size: 15.5px;
+  line-height: 1.8;
+}
+
+/* --------------------------------------------------------------------------
+   5. Кнопки, ссылки, бейджи
+   -------------------------------------------------------------------------- */
+.btn {
+  font-size: 15px;
+  letter-spacing: 0.05em;
+}
+
+.btn--lg {
+  min-height: 64px;
+  padding: 22px 48px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.btn--sm {
+  min-height: 50px;
+  padding: 14px 30px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
+.btn--gold {
+  background: linear-gradient(135deg, #FFC24D 0%, #F0A50A 46%, #E0561F 100%);
+  box-shadow: 0 14px 34px rgba(240, 165, 10, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.btn--gold:hover {
+  background: linear-gradient(135deg, #FFD27A 0%, #FFB833 46%, #FF6B35 100%);
+  box-shadow: 0 18px 40px rgba(255, 107, 53, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.btn--ghost {
+  border-width: 2px;
+  border-color: rgba(255, 107, 53, 0.42);
+  background: rgba(255, 107, 53, 0.06);
+  font-size: 14px;
+}
+
+.btn--ghost:hover {
+  color: var(--accent-hover);
+  border-color: var(--accent);
+  background: rgba(255, 107, 53, 0.12);
+}
+
+/* Главные CTA в hero — объявлены после .btn--lg/.btn--gold, чтобы победить по каскаду */
+.hero__cta {
+  min-height: 70px;
+  padding: 26px 56px;
+  font-size: 16px;
+  letter-spacing: 0.1em;
+  box-shadow: 0 20px 60px rgba(255, 107, 53, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.hero__cta:hover {
+  box-shadow: 0 26px 70px rgba(255, 107, 53, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.hero__price {
+  min-height: 66px;
+  padding: 22px 36px;
+  font-size: 15px;
+}
+
+.text-link {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+
+.text-link:hover,
+.text-link--light {
+  color: var(--accent-hover);
+}
+
+.badge {
+  padding: 11px 22px 11px 19px;
+  border-color: rgba(240, 165, 10, 0.42);
+  background: rgba(240, 165, 10, 0.15);
+  color: #FFD27A;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+}
+
+.pill {
+  padding: 7px 14px;
+  border-color: rgba(240, 165, 10, 0.3);
+  background: rgba(240, 165, 10, 0.1);
+  color: #FFD27A;
+  font-size: 13px;
+}
+
+.pill--lg {
+  padding: 9px 16px;
+  font-size: 14px;
+}
+
+/* --------------------------------------------------------------------------
+   6. Преимущества
+   -------------------------------------------------------------------------- */
+.benefit__title {
+  font-size: clamp(1.55rem, 2vw, 2rem);
+  font-weight: 600;
+  line-height: 1.22;
+  margin-bottom: 14px;
+}
+
+.benefit__text {
+  font-size: 15px;
+  line-height: 1.72;
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------------------------
+   7. Карточки услуг
+   -------------------------------------------------------------------------- */
+.service-card:hover {
+  border-color: rgba(255, 107, 53, 0.45);
+}
+
+.service-card--featured::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  z-index: 3;
+  background: linear-gradient(90deg, var(--gold), var(--accent));
+  pointer-events: none;
+}
+
+.service-card__num {
+  font-size: 22px;
+}
+
+.service-card__kicker {
+  font-size: 12.5px;
+  letter-spacing: 0.18em;
+  margin-bottom: 14px;
+}
+
+.service-card__title {
+  font-size: clamp(1.6rem, 2.2vw, 2.2rem);
+  font-weight: 600;
+  line-height: 1.15;
+  margin-bottom: 14px;
+}
+
+.service-card__text {
+  font-size: 15px;
+  line-height: 1.72;
+  color: #D2D7E1;
+}
+
+.service-card--featured .service-card__title {
+  font-size: clamp(2.3rem, 3.8vw, 3.6rem);
+  line-height: 1.05;
+}
+
+.service-card--featured .service-card__text {
+  font-size: 16px;
+  line-height: 1.75;
+  max-width: 520px;
+}
+
+/* --------------------------------------------------------------------------
+   8. Автопарк
+   -------------------------------------------------------------------------- */
+.fleet-card__class {
+  font-size: clamp(2rem, 2.8vw, 2.6rem);
+  font-weight: 600;
+}
+
+.fleet-card__text {
+  font-size: 15px;
+  line-height: 1.72;
+}
+
+.fleet-card__actions .text-link {
+  font-size: 12.5px;
+}
+
+.fleet-card__order {
+  min-height: 46px;
+  padding: 12px 20px;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+}
+
+.fleet-detail__title {
+  font-size: clamp(2rem, 2.6vw, 2.5rem);
+  font-weight: 600;
+}
+
+.fleet-detail__lead {
+  font-size: 15px;
+  line-height: 1.72;
+}
+
+.fleet-detail__text,
+.fleet-detail__meta .pill {
+  font-size: 13px;
+}
+
+.fleet-detail__subtitle {
+  font-size: 1.35rem;
+}
+
+/* --------------------------------------------------------------------------
+   9. Этапы работы
+   -------------------------------------------------------------------------- */
+.step__num {
+  font-size: clamp(3rem, 4.2vw, 3.8rem);
+  font-weight: 600;
+}
+
+.step__title {
+  font-size: clamp(1.5rem, 2vw, 2rem);
+  font-weight: 600;
+  line-height: 1.28;
+  margin-bottom: 14px;
+}
+
+.step__text {
+  font-size: 15px;
+  line-height: 1.72;
+}
+
+/* --------------------------------------------------------------------------
+   10. Отзывы, аудитория, доверие
+   -------------------------------------------------------------------------- */
+.review-card__text {
+  font-size: clamp(1.2rem, 1.55vw, 1.42rem);
+  line-height: 1.6;
+}
+
+.review-card__meta strong {
+  font-size: 14px;
+}
+
+.review-card__meta div > span {
+  font-size: 12.5px;
+}
+
+.review-card__rating {
+  font-size: 13.5px;
+}
+
+.audience-card__title,
+.trust-card__title {
+  font-size: clamp(1.7rem, 2.2vw, 2.1rem);
+  font-weight: 600;
+}
+
+.audience-card__text,
+.trust-card__text {
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.trust-card__num {
+  font-size: 1.5rem;
+}
+
+/* --------------------------------------------------------------------------
+   11. FAQ
+   -------------------------------------------------------------------------- */
+.faq-item__question {
+  font-size: 17px;
+  padding: 22px 24px;
+}
+
+.faq-item__answer-inner {
+  font-size: 15.5px;
+  line-height: 1.78;
+  color: #CFD5DF;
+}
+
+/* --------------------------------------------------------------------------
+   12. Формы и контакты
+   -------------------------------------------------------------------------- */
+.field__label {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #D5DAE3;
+}
+
+.field__control {
+  height: 56px;
+  font-size: 16.5px;
+}
+
+textarea.field__control {
+  min-height: 112px;
+}
+
+.field__control::placeholder {
+  color: #8B93A3;
+}
+
+.form-note {
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.check-list li {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #D2D7E0;
+}
+
+.form-card__head p,
+.form-success__body p {
+  font-size: 14px;
+}
+
+.form-success__body h3 {
+  font-size: 1.5rem;
+}
+
+.contact-card__label {
+  font-size: 11.5px;
+  letter-spacing: 0.16em;
+}
+
+.contact-card__value {
+  font-size: clamp(1.3rem, 1.6vw, 1.6rem);
+  font-weight: 500;
+}
+
+.contact-card__hint {
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.lead-contact strong {
+  font-size: 18px;
+}
+
+.lead-contact small {
+  font-size: 12.5px;
+}
+
+.contact-region__text strong {
+  font-size: clamp(1.3rem, 1.9vw, 1.7rem);
+}
+
+/* --------------------------------------------------------------------------
+   13. Внутренние страницы (Услуги, Автопарк, О компании, Контакты)
+   -------------------------------------------------------------------------- */
+.page-hero__title {
+  font-size: clamp(2.6rem, 5.8vw, 5.4rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+}
+
+.page-hero__lead {
+  max-width: 760px;
+  margin-top: 26px;
+  font-size: clamp(1.1rem, 1.35vw, 1.32rem);
+  line-height: 1.8;
+  color: #D5DAE4;
+}
+
+.breadcrumbs {
+  font-size: 14px;
+}
+
+.breadcrumbs a {
+  color: #D5DAE4;
+}
+
+.service-detail__title,
+.service-detail__title--sm {
+  font-size: clamp(2rem, 3.2vw, 3rem);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.service-detail__lead {
+  font-size: clamp(1.1rem, 1.25vw, 1.25rem);
+  line-height: 1.78;
+  color: #E8EBF0;
+}
+
+.service-detail__text {
+  font-size: 16px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+
+.service-detail__subtitle {
+  font-size: 1.35rem;
+}
+
+.principle__title {
+  font-size: clamp(1.6rem, 2.2vw, 2.05rem);
+  font-weight: 600;
+}
+
+.principle__text {
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.stat__value {
+  font-size: clamp(3.3rem, 5.2vw, 5rem);
+}
+
+.stat__label {
+  font-size: 13px;
+}
+
+.stat__text {
+  font-size: 14.5px;
+  line-height: 1.75;
+}
+
+.about-story__lead {
+  font-size: clamp(1.1rem, 1.3vw, 1.3rem);
+  line-height: 1.8;
+  color: #E8EBF0;
+}
+
+.about-story__content > p:not(.about-story__lead) {
+  font-size: 16px;
+  line-height: 1.85;
+}
+
+.about-quote {
+  font-size: clamp(1.2rem, 1.7vw, 1.6rem);
+  line-height: 1.5;
+}
+
+.not-found__title {
+  font-size: clamp(2.4rem, 4.8vw, 4.4rem);
+  font-weight: 600;
+}
+
+.not-found__text {
+  font-size: 17px;
+  line-height: 1.8;
+}
+
+.notice-bar {
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+/* --------------------------------------------------------------------------
+   14. Подвал
+   -------------------------------------------------------------------------- */
+.footer__title {
+  font-size: 1.4rem;
+  font-weight: 500;
+}
+
+.footer__list a {
+  font-size: 14.5px;
+}
+
+.footer__about {
+  font-size: 14.5px;
+  line-height: 1.8;
+}
+
+.footer__note,
+.footer__bottom {
+  font-size: 13px;
+}
+
+/* --------------------------------------------------------------------------
+   15. Карта (CTA-блок)
+   -------------------------------------------------------------------------- */
+.route-map-cta__title {
+  font-size: clamp(1.45rem, 2.1vw, 1.9rem);
+}
+
+.route-map-cta__text {
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+.route-map-cta__btn {
+  font-size: 12.5px;
+}
+
+/* --------------------------------------------------------------------------
+   16. Адаптив
+   -------------------------------------------------------------------------- */
+@media (max-width: 900px) {
+  .review-card__text {
+    font-size: 1.25rem;
+    line-height: 1.55;
+  }
+}
+
+@media (max-width: 767px) {
+  .strip__item {
+    font-size: 11px;
+  }
+
+  .fleet-card__class {
+    font-size: 1.9rem;
+  }
+}
+
+@media (max-width: 640px) {
+  body {
+    font-size: 17.5px;
+    line-height: 1.68;
+  }
+
+  .hero__title {
+    margin-top: 22px;
+    margin-bottom: 18px;
+    font-size: clamp(2.5rem, 10.4vw, 3.35rem);
+    line-height: 1.05;
+  }
+
+  .hero__lead {
+    margin-top: 20px;
+    font-size: 1.12rem;
+    line-height: 1.8;
+  }
+
+  .hero__actions {
+    margin-top: 22px;
+  }
+
+  .hero__cta,
+  .hero__price {
+    min-height: 60px;
+    padding: 18px 26px;
+    font-size: 14px;
+  }
+
+  .hero__stats {
+    margin-top: 28px;
+    padding-top: 12px;
+  }
+
+  .hero-stat strong {
+    width: 136px;
+    font-size: 2.1rem;
+  }
+
+  .hero-stat--geo strong {
+    font-size: 1.55rem;
+  }
+
+  .hero-stat span {
+    max-width: none;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .badge {
+    padding: 10px 16px 10px 14px;
+    font-size: 11.5px;
+    letter-spacing: 0.1em;
+  }
+
+  .section-lead {
+    margin-top: 18px;
+    font-size: 1.05rem;
+    line-height: 1.75;
+  }
+
+  .section-title {
+    font-size: clamp(2.1rem, 8.6vw, 2.9rem);
+  }
+
+  .service-card--featured .service-card__title {
+    font-size: clamp(1.9rem, 7.8vw, 2.45rem);
+  }
+
+  .step__num {
+    font-size: 2.8rem;
+  }
+
+  .faq-item__question {
+    padding: 17px 16px;
+    font-size: 15.5px;
+  }
+
+  .faq-item__answer-inner {
+    padding: 0 16px 18px;
+    font-size: 15px;
+  }
+
+  .page-hero__title {
+    font-size: clamp(2.2rem, 9.4vw, 3.2rem);
+  }
+
+  .page-hero__lead {
+    margin-top: 18px;
+    font-size: 1.05rem;
+    line-height: 1.75;
+  }
+}
+
+@media (max-width: 380px) {
+  .btn {
+    font-size: 14px;
+    letter-spacing: 0.05em;
+  }
+
+  .btn--lg {
+    padding-inline: 18px;
+  }
+
+  .hero-stat strong {
+    width: 120px;
+  }
+}
