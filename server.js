@@ -86,10 +86,63 @@ const ALLOWED_CAR_CLASSES = new Set([
   'Не знаю, помогите выбрать'
 ]);
 
-// Ограничение частоты отправок: не более 8 заявок за 10 минут с одного IP
+// Ограничение частоты отправок: не более 8 успешно принятых заявок за 10 минут с одного IP.
+//
+// В лимит засчитываются ТОЛЬКО реально сохранённые заявки:
+//   • невалидные запросы (400) и запросы с honeypot лимит не расходуют;
+//   • ошибка записи в файл (500) слот не занимает — он возвращается в лимит;
+//   • слот резервируется синхронно ДО записи (bucket.pending), поэтому несколько
+//     параллельных запросов не могут одновременно пройти проверку и превысить лимит;
+//   • после успешной записи слот фиксируется (pending → count).
+//
+// Счётчики хранятся в памяти процесса: при перезапуске сервера окно сбрасывается,
+// а при нескольких инстансах (кластер/несколько реплик) у каждого свой независимый
+// счётчик. Для общего распределённого лимита нужен внешний стор (БД/Redis), который
+// не входит в текущую архитектуру проекта.
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX = 8;
 const rateBuckets = new Map();
+
+function getRateBucket(ip) {
+  const now = Date.now();
+  const bucket = rateBuckets.get(ip);
+  if (!bucket || now > bucket.resetAt) {
+    const fresh = { count: 0, pending: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+    rateBuckets.set(ip, fresh);
+    return fresh;
+  }
+  return bucket;
+}
+
+/**
+ * Синхронно проверяет лимит и резервирует слот под одну заявку.
+ * Вызывается только для валидных заявок (после validateLead) и до любых await,
+ * поэтому параллельные запросы не могут обойти лимит.
+ * Возвращает null, если лимит исчерпан, иначе — { commit, release }:
+ *   commit()  — заявка успешно сохранена (слот засчитывается в лимит);
+ *   release() — сохранить не удалось (слот возвращается, лимит не расходуется).
+ */
+function reserveRateSlot(ip) {
+  const bucket = getRateBucket(ip);
+  if (bucket.count + bucket.pending >= RATE_LIMIT_MAX) {
+    return null;
+  }
+  bucket.pending += 1;
+  let settled = false;
+  return {
+    commit() {
+      if (settled) return;
+      settled = true;
+      bucket.pending = Math.max(0, bucket.pending - 1);
+      bucket.count += 1;
+    },
+    release() {
+      if (settled) return;
+      settled = true;
+      bucket.pending = Math.max(0, bucket.pending - 1);
+    }
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Вспомогательные функции
@@ -114,28 +167,12 @@ function getClientIp(req) {
   return getSocketIp(req);
 }
 
-function isRateLimited(ip) {
-  const now = Date.now();
-  const bucket = rateBuckets.get(ip);
-
-  if (!bucket || now > bucket.resetAt) {
-    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    return false;
-  }
-
-  if (bucket.count >= RATE_LIMIT_MAX) {
-    return true;
-  }
-
-  bucket.count += 1;
-  return false;
-}
-
-// Периодическая очистка устаревших записей, чтобы Map не разрастался
+// Периодическая очистка устаревших записей, чтобы Map не разрастался.
+// Записи с ещё не завершёнными записями (pending > 0) не удаляем до их завершения.
 const rateCleanupTimer = setInterval(() => {
   const now = Date.now();
   for (const [ip, bucket] of rateBuckets.entries()) {
-    if (now > bucket.resetAt) rateBuckets.delete(ip);
+    if (now > bucket.resetAt && bucket.pending === 0) rateBuckets.delete(ip);
   }
 }, RATE_LIMIT_WINDOW_MS);
 
@@ -187,6 +224,46 @@ function normalizePhone(value) {
 }
 
 /**
+ * Сегодняшняя календарная дата в локальном времени сервера: YYYY-MM-DD.
+ * Сравнение дат выполняется строками (YYYY-MM-DD), без new Date('YYYY-MM-DD'),
+ * который парсится как полночь UTC и в некоторых часовых поясах может сдвигать
+ * календарный день.
+ */
+function getLocalDateIso(now) {
+  const d = now || new Date();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${month}-${day}`;
+}
+
+/**
+ * Строгая проверка календарной даты в формате YYYY-MM-DD:
+ * формат + реальное существование даты (длина месяца, високосные годы).
+ * Date.UTC используется только для календарной арифметики (без часового пояса),
+ * а все компоненты затем сверяются — поэтому 31 февраля, 29 февраля невисокосного
+ * года и т. п. отклоняются.
+ */
+function isValidCalendarDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+  const [year, month, day] = value.split('-').map(Number);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+
+  // Годы 0–99 Date.UTC трактует как 1900–1999, поэтому сверка компонентов обязательна.
+  const check = new Date(Date.UTC(year, month - 1, day));
+  return (
+    check.getUTCFullYear() === year &&
+    check.getUTCMonth() === month - 1 &&
+    check.getUTCDate() === day
+  );
+}
+
+/** Строгая проверка времени в формате HH:MM (часы 00–23, минуты 00–59). */
+function isValidTime(value) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+/**
  * Валидация и нормализация заявки.
  * Возвращает { lead } либо { error }.
  */
@@ -224,12 +301,18 @@ function validateLead(body) {
   if (!phone) return { error: 'Некорректный номер телефона' };
 
   // Необязательные поля проверяем только если они заполнены
-  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return { error: 'Некорректная дата' };
+  if (date) {
+    if (!isValidCalendarDate(date)) {
+      return { error: 'Некорректная дата. Укажите существующую дату в формате ГГГГ-ММ-ДД' };
+    }
+    // Сравнение календарных дат строками YYYY-MM-DD: прошлые даты запрещены, сегодняшняя разрешена
+    if (date < getLocalDateIso()) {
+      return { error: 'Дата поездки не может быть в прошлом' };
+    }
   }
 
-  if (time && !/^\d{2}:\d{2}$/.test(time)) {
-    return { error: 'Некорректное время' };
+  if (time && !isValidTime(time)) {
+    return { error: 'Некорректное время. Укажите время в формате ЧЧ:ММ (от 00:00 до 23:59)' };
   }
 
   if (passengers) {
@@ -434,35 +517,40 @@ app.use(
 
 app.post('/api/lead', async (req, res) => {
   const ip = getClientIp(req);
-
-  if (isRateLimited(ip)) {
-    return res.status(429).json({
-      success: false,
-      message: 'Слишком много заявок. Попробуйте позже или напишите нам в мессенджер.'
-    });
-  }
-
   const body = req.body && typeof req.body === 'object' ? req.body : {};
 
   // Honeypot: скрытое поле «website» обычные пользователи не видят и не заполняют.
-  // Боту отвечаем как обычно, но заявку не сохраняем.
+  // Боту отвечаем как обычно, но заявку не сохраняем и лимит обычных клиентов не расходуем.
   const honeypot = typeof body.website === 'string' ? body.website.trim() : '';
   if (honeypot) {
     console.warn('Заявка отклонена honeypot-полем');
     return res.json({ success: true, message: 'Заявка успешно принята' });
   }
 
+  // Валидация до лимита: невалидные запросы не расходуют лимит успешных заявок.
+  // В ответе 400 возвращаем понятную причину (сообщение из validateLead).
   const { lead, error } = validateLead(body);
 
   if (error) {
     return res.status(400).json({
       success: false,
-      message: 'Не удалось отправить заявку'
+      message: error
+    });
+  }
+
+  // Лимит расходуют только валидные заявки. Слот резервируется синхронно (до await),
+  // поэтому параллельные запросы не могут обойти ограничение.
+  const slot = reserveRateSlot(ip);
+  if (!slot) {
+    return res.status(429).json({
+      success: false,
+      message: 'Слишком много заявок. Попробуйте позже или напишите нам в мессенджер.'
     });
   }
 
   try {
     await appendLeadToFile(lead);
+    slot.commit(); // заявка сохранена — слот засчитан в лимит
 
     console.log('=== НОВАЯ ЗАЯВКА ===', lead);
 
@@ -481,6 +569,8 @@ app.post('/api/lead', async (req, res) => {
 
     return res.json({ success: true, message: 'Заявка успешно принята' });
   } catch (fileError) {
+    // Заявка не сохранена — слот возвращается, ошибка записи не расходует лимит
+    slot.release();
     console.error('Ошибка сохранения заявки:', fileError.message);
     return res.status(500).json({
       success: false,
