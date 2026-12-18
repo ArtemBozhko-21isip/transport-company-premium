@@ -21,3 +21,14 @@ data/*.tmp
 Thumbs.db
 .vscode/
 .idea/
+
+# Рабочие материалы, архивы и локальные резервные копии (не публикуются)
+_archive/
+screenshots/
+design-variants/
+*.bak
+public/variants.html
+public/typo-v*.css
+public/v[0-9]-*.html
+public/typography-shots/
+public/agents-temp/

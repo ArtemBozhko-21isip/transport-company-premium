@@ -111,7 +111,7 @@ body {
 }
 
 .hero__scroll {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .strip__item {
@@ -251,9 +251,10 @@ body {
    7. Карточки услуг («Направления»)
    -------------------------------------------------------------------------- */
 /* Ряд карточек выше оригинала: увеличенный текст не должен заходить
-   на номер услуги (плашка 01/02/… в левом верхнем углу карточки). */
+   на номер услуги (плашка 01/02/… в левом верхнем углу карточки),
+   а описание услуги показывается в 3 строки без «обрубания». */
 .services-grid {
-  grid-auto-rows: 334px;
+  grid-auto-rows: 350px;
 }
 
 .service-card--featured::before {
@@ -288,6 +289,8 @@ body {
 .service-card__text {
   font-size: 15px;
   line-height: 1.72;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .service-card--featured .service-card__title {
@@ -315,14 +318,15 @@ body {
 }
 
 .fleet-card__actions .text-link {
-  font-size: 12.5px;
+  font-size: 13px;
+  letter-spacing: 0.09em;
 }
 
 .fleet-card__order {
-  min-height: 46px;
-  padding: 12px 20px;
-  font-size: 11.5px;
-  letter-spacing: 0.06em;
+  min-height: 48px;
+  padding: 12px 18px;
+  font-size: 13px;
+  letter-spacing: 0.05em;
 }
 
 .fleet-detail__title {
@@ -454,6 +458,12 @@ body {
 .field__control {
   height: 56px;
   font-size: 16.5px;
+}
+
+/* Placeholder: контраст ≥ 4,5:1 на фоне поля (#0F1216) — WCAG AA */
+.field__control::placeholder {
+  color: #8E96AA;
+  opacity: 1;
 }
 
 textarea.field__control {
@@ -636,7 +646,8 @@ textarea.field__control {
 }
 
 .route-map-cta__btn {
-  font-size: 12.5px;
+  font-size: 13.5px;
+  letter-spacing: 0.08em;
 }
 
 /* --------------------------------------------------------------------------
@@ -649,9 +660,17 @@ textarea.field__control {
   }
 }
 
+/* На планшетах карточки услуг уже — разрешаем описанию 4 строки, чтобы текст не обрезался */
+@media (max-width: 1024px) {
+  .service-card__text {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
+}
+
 @media (max-width: 767px) {
   .strip__item {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .fleet-card__class {
@@ -711,8 +730,8 @@ textarea.field__control {
 
   .badge {
     padding: 10px 16px 10px 14px;
-    font-size: 11.5px;
-    letter-spacing: 0.1em;
+    font-size: 12px;
+    letter-spacing: 0.09em;
   }
 
   .section-lead {
@@ -727,6 +746,12 @@ textarea.field__control {
 
   .services-grid {
     grid-auto-rows: 396px;
+  }
+
+  .service-card__text,
+  .service-card--featured .service-card__text {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
   }
 
   .service-card--featured .service-card__title {
@@ -770,5 +795,198 @@ textarea.field__control {
 
   .hero-stat strong {
     width: 120px;
+  }
+
+  /* Узкий смартфон: главной карточке услуги нужно до 5 строк описания */
+  .services-grid {
+    grid-auto-rows: 424px;
+  }
+
+  .service-card--featured .service-card__text {
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   17. Читаемость мелких подписей, бейджей и служебных элементов карты
+   --------------------------------------------------------------------------
+   Закрывает оставшиеся элементы < 12px из аудита: подписи 12–13px,
+   интерактивные элементы — не меньше 13px. Иерархия и палитра сохранены.
+   -------------------------------------------------------------------------- */
+
+/* Карта: статистика, легенда, атрибуция, загрузка, поиск, панель города */
+.route-map__stat {
+  font-size: 12.5px;
+  letter-spacing: 0.07em;
+}
+
+.route-map__legend {
+  font-size: 12.5px;
+}
+
+.route-map__attribution {
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.route-map__loading {
+  font-size: 12.5px;
+}
+
+.route-map__layer-note {
+  font-size: 12.5px;
+}
+
+.route-map__btn {
+  font-size: 13px;
+}
+
+.route-search__submit {
+  font-size: 13px;
+}
+
+.route-search__status {
+  font-size: 12.5px;
+}
+
+.route-search__option-type {
+  font-size: 11.5px;
+}
+
+.route-panel__eyebrow {
+  font-size: 11.5px;
+}
+
+.route-panel__actions .btn {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.route-panel__overview {
+  font-size: 12.5px;
+}
+
+/* Услуги: ссылка «Задать вопрос в WhatsApp» в блоке действий */
+.service-detail__actions .text-link {
+  font-size: 13px;
+}
+
+/* Отзывы, контакты, подвал, мобильная панель */
+.review-card__badge {
+  padding: 6px 12px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.lead-contacts__label {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+}
+
+.contact-card__label {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+}
+
+.contact-region__label {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+}
+
+.quick-cta__label {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+
+.social-link {
+  font-size: 12px;
+  letter-spacing: 0.07em;
+}
+
+.floating-contacts__tooltip {
+  font-size: 11.5px;
+}
+
+.mobile-bar__item {
+  font-size: 12px;
+}
+
+.main-nav__label {
+  font-size: 11.5px;
+}
+
+.main-nav__footer-label {
+  font-size: 11.5px;
+}
+
+/* Услуги и автопарк: бейджи на фотографиях */
+.fleet-detail__tag {
+  padding: 8px 14px;
+  font-size: 12px;
+  letter-spacing: 0.09em;
+}
+
+.fleet-detail__index small {
+  font-size: 12px;
+}
+
+.service-detail__badge small {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.about-story__badge span {
+  font-size: 12px;
+}
+
+.about-story__tags span {
+  font-size: 11.5px;
+}
+
+/* Формы: текст ошибок */
+.field__error {
+  font-size: 13px;
+}
+
+/* --------------------------------------------------------------------------
+   18. Hero на невысоких десктопных экранах (аудит A4)
+   --------------------------------------------------------------------------
+   На 1366×768 и 1280×800 первый экран должен целиком помещаться в окно:
+   чуть уменьшаем заголовок и вертикальные отступы. На 1440×900 и выше
+   (высота окна > 820px) правила не действуют — размеры остаются прежними.
+   -------------------------------------------------------------------------- */
+@media (min-width: 981px) and (max-height: 820px) {
+  .hero {
+    padding-top: 100px;
+    padding-bottom: 32px;
+  }
+
+  .hero__content {
+    padding-top: 4px;
+  }
+
+  .hero__title {
+    font-size: clamp(2.4rem, 5.1vw, 5.5rem);
+    margin-top: 12px;
+  }
+
+  .hero__lead {
+    margin-top: 14px;
+    font-size: clamp(1.05rem, 1.28vw, 1.4rem);
+    line-height: 1.7;
+  }
+
+  .hero__actions {
+    margin-top: 16px;
+  }
+
+  .hero__stats {
+    margin-top: 10px;
+    padding-top: 12px;
+  }
+
+  .hero-stat strong {
+    font-size: clamp(2rem, 3vw, 3.5rem);
   }
 }

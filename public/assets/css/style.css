@@ -2812,15 +2812,15 @@ a.contact-card:hover .contact-card__arrow {
 }
 
 .cta-band--services {
-  background-image: url("../images/hero/hero-services.jpg");
+  background-image: url("../images/hero/hero-services.webp");
 }
 
 .cta-band--fleet {
-  background-image: url("../images/hero/hero-fleet.jpg");
+  background-image: url("../images/hero/hero-fleet.webp");
 }
 
 .cta-band--about {
-  background-image: url("../images/hero/hero-about.jpg");
+  background-image: url("../images/hero/hero-about.webp");
 }
 
 .cta-band__content {

@@ -32,10 +32,10 @@
   <link rel="preload" href="assets/fonts/playfair-display-normal-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/playfair-display-italic-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <!-- Preload главного изображения (LCP) -->
-  <link rel="preload" as="image" href="assets/images/hero/hero-contacts.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/images/hero/hero-contacts.webp" imagesrcset="assets/images/hero/hero-contacts-1000.webp 1000w, assets/images/hero/hero-contacts.webp 2000w" imagesizes="100vw" fetchpriority="high">
 
   <link rel="stylesheet" href="assets/css/style.css">
-  <link rel="stylesheet" href="assets/css/design-v2.css?v=3">
+  <link rel="stylesheet" href="assets/css/design-v2.css?v=7">
   <script src="assets/js/config.js" defer></script>
   <script src="assets/js/main.js" defer></script>
 </head>
@@ -120,7 +120,7 @@
 <section class="page-hero page-hero--contacts" aria-labelledby="page-title">
   <div class="page-hero__media">
     <!-- TODO: ЗАМЕНИТЬ ФОТО НА ФОТО КЛИЕНТА -->
-    <img src="assets/images/hero/hero-contacts.jpg" alt="Вечерняя Москва: высотное здание и огни города с высоты птичьего полёта" width="2000" height="1100" fetchpriority="high" decoding="async">
+    <img src="assets/images/hero/hero-contacts.webp" srcset="assets/images/hero/hero-contacts-1000.webp 1000w, assets/images/hero/hero-contacts.webp 2000w" sizes="100vw" alt="Вечерняя Москва: высотное здание и огни города с высоты птичьего полёта" width="2000" height="1100" fetchpriority="high" decoding="async">
   </div>
   <div class="page-hero__veil" aria-hidden="true"></div>
   <div class="container page-hero__inner">
