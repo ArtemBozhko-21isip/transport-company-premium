@@ -1631,6 +1631,7 @@
     // поэтому точка центрируется в свободной области справа от неё и не прячется под панелью.
     function focusCityOnMap(city, animate) {
       if (!city) return;
+      userAdjustedView = true;
       var targetZoom = Math.min(MAP_MAX_ZOOM, city.origin ? Math.max(map.getZoom(), 6.5) : Math.max(map.getZoom(), 6));
       var size = map.getSize();
       var shiftX = 0;
@@ -2038,7 +2039,34 @@
       };
     }
 
+    // Пользователь сам приблизил/сдвинул карту (колесо, кнопки +/−, перетаскивание,
+    // щипок, двойной клик, клавиатура) или выбрал город — в этом случае при изменении
+    // размера/масштаба страницы НЕ сбрасываем его вид на обзор «вся Россия».
+    // Сбрасывается флаг только в fitRussia() («Показать всю Россию» / начальный вид).
+    var userAdjustedView = false;
+
+    map.on('dragstart', function () { userAdjustedView = true; });
+    map.on('dblclick', function () { userAdjustedView = true; });
+    mapEl.addEventListener('wheel', function () { userAdjustedView = true; }, { passive: true });
+    mapEl.addEventListener('touchstart', function (event) {
+      if (event.touches && event.touches.length > 1) userAdjustedView = true;
+    }, { passive: true });
+    var zoomControlEl = mapEl.querySelector('.leaflet-control-zoom');
+    if (zoomControlEl) {
+      // Leaflet останавливает всплытие клика от кнопок +/−, поэтому слушаем сами ссылки
+      Array.prototype.forEach.call(zoomControlEl.querySelectorAll('a'), function (btn) {
+        btn.addEventListener('click', function () { userAdjustedView = true; });
+      });
+    }
+    mapEl.addEventListener('keydown', function (event) {
+      var key = event.key;
+      if (key === '+' || key === '-' || key === '=' || key === '_' || key.indexOf('Arrow') === 0) {
+        userAdjustedView = true;
+      }
+    });
+
     function fitRussia(animate) {
+      userAdjustedView = false;
       var opts = fitPadding();
       opts.animate = Boolean(animate) && !prefersReducedMotion();
       opts.duration = 0.8;
@@ -2140,10 +2168,41 @@
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(function () {
         map.invalidateSize();
+        // Если открыт обзор «вся Россия» (город не выбран и пользователь не двигал карту),
+        // после изменения размера/масштаба страницы заново вписываем Россию в контейнер.
+        if (!activeCity && !userAdjustedView) {
+          fitRussia(false);
+        }
         updateMarkerClusters();
         updateLabels();
+        refreshArcStyles();
+        syncZoomState();
       }, 140);
     });
+
+    // Страховка для изменения размеров контейнера без события window.resize
+    // (например, пересчёт layout после загрузки шрифтов или смены масштаба).
+    if (typeof ResizeObserver === 'function') {
+      var lastCanvasWidth = mapEl.clientWidth;
+      var canvasResizeTimer = null;
+      var canvasObserver = new ResizeObserver(function () {
+        var width = mapEl.clientWidth;
+        if (!width || width === lastCanvasWidth) return;
+        lastCanvasWidth = width;
+        window.clearTimeout(canvasResizeTimer);
+        canvasResizeTimer = window.setTimeout(function () {
+          map.invalidateSize();
+          if (!activeCity && !userAdjustedView) {
+            fitRussia(false);
+          }
+          updateMarkerClusters();
+          updateLabels();
+          refreshArcStyles();
+          syncZoomState();
+        }, 140);
+      });
+      canvasObserver.observe(mapEl);
+    }
 
     // Начальный вид: вся Россия
     fitRussia(false);

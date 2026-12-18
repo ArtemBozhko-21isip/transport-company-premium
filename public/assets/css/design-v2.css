@@ -1,52 +1,25 @@
 /* ==========================================================================
-   ДИЗАЙН V2 — «Яркий современный дизайн»
+   ДИЗАЙН V2 — «Крупная типографика» (поверх оригинальной золотой палитры)
    --------------------------------------------------------------------------
    Оверрайд-стили, подключаемые ПОСЛЕ style.css (и route-map.css) на всех
-   страницах сайта. Задача — выполнить пожелание клиента:
-     • крупнее шрифт и выразительнее заголовки;
-     • ярче акценты и контрастнее текст на тёмном фоне;
-     • заметнее CTA-кнопки;
-     • чёткая визуальная иерархия, при этом профессиональный вид.
+   страницах сайта.
 
-   Палитра: тёплый «золото-оранжевый» акцент (#F0A50A) + оранжевый
-   контрастный акцент (#FF6B35) на глубоком графитовом фоне (#0A0C0E).
+   Задача — выполнить пожелание клиента по читаемости:
+     • крупнее основной текст и выразительнее заголовки;
+     • заметнее CTA-кнопки и чёткая визуальная иерархия;
+     • размеры шрифтов адаптируются на планшете и смартфоне.
+
+   ВАЖНО: цветовая палитра остаётся ОРИГИНАЛЬНОЙ (золото #D4AF37, тёмный
+   графит #0B0D10 и т.д. из style.css). В этом файле нет переопределений
+   цветов/фонов/рамок — только типографика, размеры и отступы.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   1. Палитра и контраст
+   1. Базовая типографика
    -------------------------------------------------------------------------- */
-:root {
-  --bg: #0A0C0E;
-  --bg-2: #13171D;
-  --bg-3: #0E1116;
-  --surface: #1C2128;
-  --surface-2: #161A20;
-  --surface-3: #101419;
-
-  --gold: #F0A50A;
-  --gold-hover: #FFB833;
-  --gold-light: #FFC24D;
-  --gold-deep: #C98200;
-  --gold-line: rgba(240, 165, 10, 0.26);
-  --gold-line-strong: rgba(240, 165, 10, 0.46);
-  --gold-soft: rgba(240, 165, 10, 0.1);
-
-  --accent: #FF6B35;
-  --accent-hover: #FF8550;
-
-  --text: #FAFAFA;
-  --muted: #C0C8D8;
-  --muted-2: #8E96AA;
-}
-
-html {
-  scrollbar-color: rgba(240, 165, 10, 0.5) var(--bg);
-}
-
 body {
   font-size: 19px;
   line-height: 1.65;
-  letter-spacing: 0.002em;
 }
 
 /* --------------------------------------------------------------------------
@@ -56,7 +29,6 @@ body {
   .main-nav__link {
     font-size: 14px;
     letter-spacing: 0.08em;
-    color: rgba(250, 250, 250, 0.86);
     white-space: nowrap;
   }
 }
@@ -88,15 +60,6 @@ body {
   font-size: 13px;
   letter-spacing: 0.18em;
   margin-bottom: 24px;
-  color: var(--accent);
-}
-
-.eyebrow::before {
-  background: linear-gradient(90deg, rgba(255, 107, 53, 0.15), var(--accent));
-}
-
-.section-head--center .eyebrow::after {
-  background: linear-gradient(90deg, var(--accent), rgba(255, 107, 53, 0.15));
 }
 
 /* Ширина контента и отступы подобраны так, чтобы при 1440×900 hero
@@ -116,17 +79,11 @@ body {
   max-width: 1120px;
 }
 
-.hero__title em {
-  color: #FFC24D;
-  text-shadow: 0 0 42px rgba(255, 107, 53, 0.3);
-}
-
 .hero__lead {
   max-width: 780px;
   margin-top: 16px;
   font-size: clamp(1.15rem, 1.45vw, 1.4rem);
   line-height: 1.8;
-  color: #D0D8E8;
 }
 
 .hero__actions {
@@ -151,18 +108,15 @@ body {
   max-width: 190px;
   font-size: 13px;
   line-height: 1.6;
-  color: #D2D8E4;
 }
 
 .hero__scroll {
   font-size: 11px;
-  color: rgba(250, 250, 250, 0.62);
 }
 
 .strip__item {
   font-size: 12.5px;
   letter-spacing: 0.15em;
-  color: #C8CEDC;
 }
 
 /* --------------------------------------------------------------------------
@@ -180,13 +134,11 @@ body {
   margin-top: 28px;
   font-size: clamp(1.05rem, 1.4vw, 1.35rem);
   line-height: 1.8;
-  color: var(--muted);
 }
 
 .section-note {
   font-size: 14px;
   line-height: 1.75;
-  color: var(--muted-2);
 }
 
 .lead-info .section-title,
@@ -203,7 +155,6 @@ body {
 .cta-band__text {
   font-size: 16.5px;
   line-height: 1.8;
-  color: #D2D8E2;
 }
 
 .reviews__title {
@@ -239,40 +190,12 @@ body {
   letter-spacing: 0.08em;
 }
 
-.btn--gold {
-  background: linear-gradient(135deg, #FFC24D 0%, #F0A50A 46%, #E0561F 100%);
-  box-shadow: 0 14px 34px rgba(240, 165, 10, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-
-.btn--gold:hover {
-  background: linear-gradient(135deg, #FFD27A 0%, #FFB833 46%, #FF6B35 100%);
-  box-shadow: 0 18px 40px rgba(255, 107, 53, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-}
-
-.btn--ghost {
-  border-width: 2px;
-  border-color: rgba(255, 107, 53, 0.42);
-  background: rgba(255, 107, 53, 0.06);
-  font-size: 14px;
-}
-
-.btn--ghost:hover {
-  color: var(--accent-hover);
-  border-color: var(--accent);
-  background: rgba(255, 107, 53, 0.12);
-}
-
-/* Главные CTA в hero — объявлены после .btn--lg/.btn--gold, чтобы победить по каскаду */
+/* Главные CTA в hero — объявлены после .btn--lg, чтобы победить по каскаду */
 .hero__cta {
   min-height: 70px;
   padding: 26px 56px;
   font-size: 16px;
   letter-spacing: 0.1em;
-  box-shadow: 0 20px 60px rgba(255, 107, 53, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-
-.hero__cta:hover {
-  box-shadow: 0 26px 70px rgba(255, 107, 53, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
 .hero__price {
@@ -284,28 +207,16 @@ body {
 .text-link {
   font-size: 13px;
   letter-spacing: 0.1em;
-  color: var(--accent);
-}
-
-.text-link:hover,
-.text-link--light {
-  color: var(--accent-hover);
 }
 
 .badge {
   padding: 11px 22px 11px 19px;
-  border-color: rgba(240, 165, 10, 0.42);
-  background: rgba(240, 165, 10, 0.15);
-  color: #FFD27A;
   font-size: 13px;
   letter-spacing: 0.12em;
 }
 
 .pill {
   padding: 7px 14px;
-  border-color: rgba(240, 165, 10, 0.3);
-  background: rgba(240, 165, 10, 0.1);
-  color: #FFD27A;
   font-size: 13px;
 }
 
@@ -327,14 +238,15 @@ body {
 .benefit__text {
   font-size: 15px;
   line-height: 1.72;
-  color: var(--muted);
 }
 
 /* --------------------------------------------------------------------------
-   7. Карточки услуг
+   7. Карточки услуг («Направления»)
    -------------------------------------------------------------------------- */
-.service-card:hover {
-  border-color: rgba(255, 107, 53, 0.45);
+/* Ряд карточек выше оригинала: увеличенный текст не должен заходить
+   на номер услуги (плашка 01/02/… в левом верхнем углу карточки). */
+.services-grid {
+  grid-auto-rows: 334px;
 }
 
 .service-card--featured::before {
@@ -343,9 +255,9 @@ body {
   top: 0;
   left: 0;
   right: 0;
-  height: 4px;
+  height: 3px;
   z-index: 3;
-  background: linear-gradient(90deg, var(--gold), var(--accent));
+  background: linear-gradient(90deg, var(--gold), rgba(212, 175, 55, 0));
   pointer-events: none;
 }
 
@@ -369,7 +281,6 @@ body {
 .service-card__text {
   font-size: 15px;
   line-height: 1.72;
-  color: #D2D7E1;
 }
 
 .service-card--featured .service-card__title {
@@ -493,7 +404,6 @@ body {
 .faq-item__answer-inner {
   font-size: 15.5px;
   line-height: 1.78;
-  color: #CFD5DF;
 }
 
 /* --------------------------------------------------------------------------
@@ -502,7 +412,6 @@ body {
 .field__label {
   font-size: 12px;
   letter-spacing: 0.08em;
-  color: #D5DAE3;
 }
 
 .field__control {
@@ -514,10 +423,6 @@ textarea.field__control {
   min-height: 112px;
 }
 
-.field__control::placeholder {
-  color: #8B93A3;
-}
-
 .form-note {
   font-size: 12.5px;
   line-height: 1.65;
@@ -526,7 +431,6 @@ textarea.field__control {
 .check-list li {
   font-size: 15px;
   line-height: 1.7;
-  color: #D2D7E0;
 }
 
 .form-card__head p,
@@ -580,15 +484,10 @@ textarea.field__control {
   margin-top: 26px;
   font-size: clamp(1.1rem, 1.35vw, 1.32rem);
   line-height: 1.8;
-  color: #D5DAE4;
 }
 
 .breadcrumbs {
   font-size: 14px;
-}
-
-.breadcrumbs a {
-  color: #D5DAE4;
 }
 
 .service-detail__title,
@@ -601,13 +500,11 @@ textarea.field__control {
 .service-detail__lead {
   font-size: clamp(1.1rem, 1.25vw, 1.25rem);
   line-height: 1.78;
-  color: #E8EBF0;
 }
 
 .service-detail__text {
   font-size: 16px;
   line-height: 1.85;
-  color: var(--muted);
 }
 
 .service-detail__subtitle {
@@ -640,7 +537,6 @@ textarea.field__control {
 .about-story__lead {
   font-size: clamp(1.1rem, 1.3vw, 1.3rem);
   line-height: 1.8;
-  color: #E8EBF0;
 }
 
 .about-story__content > p:not(.about-story__lead) {
@@ -790,6 +686,10 @@ textarea.field__control {
 
   .section-title {
     font-size: clamp(2.1rem, 8.6vw, 2.9rem);
+  }
+
+  .services-grid {
+    grid-auto-rows: 396px;
   }
 
   .service-card--featured .service-card__title {
